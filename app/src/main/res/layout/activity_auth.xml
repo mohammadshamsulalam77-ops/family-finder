@@ -62,7 +62,8 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="@string/sign_in"
-                android:textColor="@color/auth_toggle_text" />
+                android:backgroundTint="@color/nexora_deep_blue"
+                android:textColor="@color/white" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/buttonCreateAccount"
@@ -70,7 +71,8 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="@string/create_account"
-                android:textColor="@color/auth_toggle_text" />
+                android:backgroundTint="@color/nexora_deep_blue"
+                android:textColor="@color/white" />
         </com.google.android.material.button.MaterialButtonToggleGroup>
 
         <com.google.android.material.textfield.TextInputLayout
