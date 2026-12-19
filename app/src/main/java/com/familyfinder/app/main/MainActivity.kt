@@ -23,20 +23,21 @@ import com.familyfinder.app.auth.AuthActivity
 import com.familyfinder.app.location.LocationForegroundService
 import com.familyfinder.app.location.LocationSettings
 import com.familyfinder.app.notify.FcmTokenManager
+import com.familyfinder.app.notify.NotificationHelper
 import com.familyfinder.app.util.FamilyLinkUtils
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.google.android.material.textfield.TextInputEditText
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
-import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.firestore.SetOptions
 
 class MainActivity : AppCompatActivity() {
     private lateinit var auth: FirebaseAuth
     private lateinit var db: FirebaseFirestore
-    private lateinit var functions: FirebaseFunctions
     private lateinit var switchSharing: SwitchMaterial
     private lateinit var switchHighAccuracy: SwitchMaterial
     private lateinit var editAddEmail: TextInputEditText
@@ -54,6 +55,8 @@ class MainActivity : AppCompatActivity() {
     private val locationListeners = mutableMapOf<String, ListenerRegistration>()
     private var outgoingListener: ListenerRegistration? = null
     private var incomingListener: ListenerRegistration? = null
+    private var ringListener: ListenerRegistration? = null
+    private val seenRingIds = mutableSetOf<String>()
     private var currentUid: String? = null
     private var updatingSwitch = false
 
@@ -67,7 +70,6 @@ class MainActivity : AppCompatActivity() {
 
         auth = FirebaseAuth.getInstance()
         db = FirebaseFirestore.getInstance()
-        functions = FirebaseFunctions.getInstance()
         setContentView(R.layout.activity_main)
         bindViews()
         setupLists()
@@ -133,7 +135,9 @@ class MainActivity : AppCompatActivity() {
             return
         }
         currentUid = user.uid
+        ensureUserProfile(user)
         listenToLinks(user)
+        listenToRingRequests(user)
         updateSharingSwitch()
         updateHighAccuracySwitch()
         FcmTokenManager.uploadCurrentToken(this)
@@ -171,6 +175,47 @@ class MainActivity : AppCompatActivity() {
                     ?.associateBy { it.id }
                     ?.toMutableMap() ?: mutableMapOf()
                 rebuildLists()
+            }
+    }
+
+    private fun ensureUserProfile(user: FirebaseUser) {
+        val data = hashMapOf<String, Any>(
+            "uid" to user.uid,
+            "email" to (user.email ?: ""),
+            "displayName" to (user.displayName ?: user.email ?: "Family member")
+        )
+        db.collection("users").document(user.uid).set(data, SetOptions.merge())
+    }
+
+    private fun listenToRingRequests(user: FirebaseUser) {
+        ringListener?.remove()
+        seenRingIds.clear()
+        var initialSnapshot = true
+        ringListener = db.collection("ringRequests")
+            .whereEqualTo("targetUid", user.uid)
+            .addSnapshotListener { snapshots, error ->
+                if (error != null) {
+                    showError(error)
+                    return@addSnapshotListener
+                }
+                val documents = snapshots?.documents.orEmpty()
+                if (initialSnapshot) {
+                    documents.forEach { seenRingIds += it.id }
+                    initialSnapshot = false
+                    return@addSnapshotListener
+                }
+                documents.forEach { document ->
+                    if (!seenRingIds.add(document.id)) return@forEach
+                    if (document.getString("status") != "pending") return@forEach
+                    val fromName = document.getString("fromName") ?: "Family member"
+                    NotificationHelper.showRing(this, fromName, document.id)
+                    document.reference.update(
+                        "status",
+                        "seen",
+                        "seenAt",
+                        FieldValue.serverTimestamp()
+                    )
+                }
             }
     }
 
@@ -244,45 +289,109 @@ class MainActivity : AppCompatActivity() {
             editAddEmail.error = "Email is required"
             return
         }
+        val currentUser = auth.currentUser ?: return
         setLoading(true)
-        functions.getHttpsCallable("addFamilyMember")
-            .call(mapOf("email" to email))
-            .addOnSuccessListener {
-                editAddEmail.text?.clear()
-                Toast.makeText(this, "Invitation sent", Toast.LENGTH_SHORT).show()
+        db.collection("users")
+            .whereEqualTo("email", email)
+            .limit(1)
+            .get()
+            .addOnSuccessListener { result ->
+                val target = result.documents.firstOrNull()
+                if (target == null) {
+                    failLoading("No account exists for this email")
+                    return@addOnSuccessListener
+                }
+                val targetUid = target.id
+                if (targetUid == currentUser.uid) {
+                    failLoading("You cannot invite yourself")
+                    return@addOnSuccessListener
+                }
+                val existing = (outgoingLinks.values + incomingLinks.values).firstOrNull { link ->
+                    (link.requestedBy == currentUser.uid && link.addresseeUid == targetUid) ||
+                        (link.requestedBy == targetUid && link.addresseeUid == currentUser.uid)
+                }
+                if (existing != null && existing.status in listOf("pending", "accepted")) {
+                    failLoading("An invitation or connection already exists")
+                    return@addOnSuccessListener
+                }
+                if (existing != null &&
+                    (existing.requestedBy != currentUser.uid || existing.addresseeUid != targetUid)
+                ) {
+                    failLoading("A previous invitation exists for this account")
+                    return@addOnSuccessListener
+                }
+
+                val data = hashMapOf<String, Any>(
+                    "memberIds" to listOf(currentUser.uid, targetUid),
+                    "requestedBy" to currentUser.uid,
+                    "addresseeUid" to targetUid,
+                    "status" to "pending",
+                    "requestedByName" to (currentUser.displayName ?: currentUser.email ?: "Family member"),
+                    "requestedByEmail" to (currentUser.email ?: ""),
+                    "addresseeName" to (target.getString("displayName") ?: target.getString("email") ?: "Family member"),
+                    "addresseeEmail" to (target.getString("email") ?: email),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                val request = if (existing == null) {
+                    data["createdAt"] = FieldValue.serverTimestamp()
+                    db.collection("familyLinks")
+                        .document(FamilyLinkUtils.linkId(currentUser.uid, targetUid))
+                        .set(data)
+                } else {
+                    db.collection("familyLinks").document(existing.id).update(
+                        "status",
+                        "pending",
+                        "updatedAt",
+                        FieldValue.serverTimestamp()
+                    )
+                }
+                request.addOnSuccessListener {
+                    editAddEmail.text?.clear()
+                    setLoading(false)
+                    Toast.makeText(this, "Invitation sent", Toast.LENGTH_SHORT).show()
+                }
+                    .addOnFailureListener { failLoading(it) }
             }
-            .addOnFailureListener { showError(it) }
-            .addOnCompleteListener { setLoading(false) }
+            .addOnFailureListener { failLoading(it) }
     }
 
     private fun respondToInvitation(invitation: Invitation, accept: Boolean) {
         setLoading(true)
-        functions.getHttpsCallable("respondToFamilyInvite")
-            .call(mapOf("linkId" to invitation.linkId, "accept" to accept))
+        db.collection("familyLinks").document(invitation.linkId)
+            .update(
+                "status",
+                if (accept) "accepted" else "declined",
+                "updatedAt",
+                FieldValue.serverTimestamp()
+            )
             .addOnSuccessListener {
+                setLoading(false)
                 Toast.makeText(
                     this,
                     if (accept) "Invitation accepted" else "Invitation declined",
                     Toast.LENGTH_SHORT
                 ).show()
             }
-            .addOnFailureListener { showError(it) }
-            .addOnCompleteListener { setLoading(false) }
+            .addOnFailureListener { failLoading(it) }
     }
 
     private fun sendRing(member: FamilyMember) {
         if (member.status != "accepted") return
-        functions.getHttpsCallable("sendRing")
-            .call(mapOf("targetUid" to member.uid))
-            .addOnSuccessListener { result ->
-                val data = result.data as? Map<*, *>
-                val sent = data?.get("sent") as? Boolean
-                val message = when {
-                    sent == true -> "Ring sent to ${member.name}"
-                    data?.get("reason") == "no-token" -> "Could not ring: ${member.name} is not reachable"
-                    else -> "Ring request could not be delivered"
-                }
-                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        val currentUser = auth.currentUser ?: return
+        val data = hashMapOf<String, Any>(
+            "targetUid" to member.uid,
+            "fromUid" to currentUser.uid,
+            "fromName" to (currentUser.displayName ?: currentUser.email ?: "Family member"),
+            "status" to "pending",
+            "createdAt" to FieldValue.serverTimestamp()
+        )
+        db.collection("ringRequests").add(data)
+            .addOnSuccessListener {
+                Toast.makeText(
+                    this,
+                    "Ring sent to ${member.name}. Free version alerts while the app is open.",
+                    Toast.LENGTH_LONG
+                ).show()
             }
             .addOnFailureListener { showError(it) }
     }
@@ -297,8 +406,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun removeMember(member: FamilyMember) {
-        functions.getHttpsCallable("removeFamilyMember")
-            .call(mapOf("linkId" to member.linkId))
+        db.collection("familyLinks").document(member.linkId)
+            .update("status", "revoked", "updatedAt", FieldValue.serverTimestamp())
             .addOnSuccessListener {
                 Toast.makeText(this, "Member removed", Toast.LENGTH_SHORT).show()
             }
@@ -500,6 +609,16 @@ class MainActivity : AppCompatActivity() {
         buttonAddMember.isEnabled = !loading
     }
 
+    private fun failLoading(message: String) {
+        setLoading(false)
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
+    private fun failLoading(error: Exception) {
+        setLoading(false)
+        showError(error)
+    }
+
     private fun showError(error: Exception) {
         Toast.makeText(
             this,
@@ -511,8 +630,11 @@ class MainActivity : AppCompatActivity() {
     private fun clearListeners() {
         outgoingListener?.remove()
         incomingListener?.remove()
+        ringListener?.remove()
         outgoingListener = null
         incomingListener = null
+        ringListener = null
+        seenRingIds.clear()
         locationListeners.values.forEach { it.remove() }
         locationListeners.clear()
         outgoingLinks.clear()
