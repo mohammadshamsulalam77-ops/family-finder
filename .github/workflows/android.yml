@@ -51,8 +51,10 @@ jobs:
           missing = []
           for name in ("FIREBASE_API_KEY", "FIREBASE_APP_ID", "FIREBASE_PROJECT_ID"):
               match = re.search(rf'String {name} = "([^"]*)"', source)
-              if match is None or not match.group(1):
+              value = match.group(1) if match else ""
+              if not value:
                   missing.append(name)
+              print(name, "length=", len(value), "startsAIza=", value.startswith("AIza"), "hasAndroidMarker=", ":android:" in value)
           if missing:
               raise SystemExit("Missing Firebase configuration: " + ", ".join(missing))
           PY
