@@ -10,3 +10,7 @@ captures/
 *.jks
 *.keystore
 app/google-services.json
+node_modules/
+.firebase/
+functions/npm-debug.log*
+*-debug.log

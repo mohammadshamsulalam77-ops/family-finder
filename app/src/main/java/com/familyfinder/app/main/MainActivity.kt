@@ -1,0 +1,492 @@
+package com.familyfinder.app.main
+
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.view.View
+import android.widget.Button
+import android.widget.ProgressBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.familyfinder.app.FamilyFinderApplication
+import com.familyfinder.app.R
+import com.familyfinder.app.auth.AuthActivity
+import com.familyfinder.app.location.LocationForegroundService
+import com.familyfinder.app.notify.FcmTokenManager
+import com.familyfinder.app.util.FamilyLinkUtils
+import com.google.android.material.switchmaterial.SwitchMaterial
+import com.google.android.material.textfield.TextInputEditText
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.functions.FirebaseFunctions
+
+class MainActivity : AppCompatActivity() {
+    private lateinit var auth: FirebaseAuth
+    private lateinit var db: FirebaseFirestore
+    private lateinit var functions: FirebaseFunctions
+    private lateinit var switchSharing: SwitchMaterial
+    private lateinit var editAddEmail: TextInputEditText
+    private lateinit var buttonAddMember: Button
+    private lateinit var progress: ProgressBar
+    private lateinit var labelInvitations: TextView
+    private lateinit var textEmptyFamily: TextView
+    private lateinit var familyAdapter: FamilyMemberAdapter
+    private lateinit var invitationAdapter: InvitationAdapter
+
+    private var outgoingLinks = mutableMapOf<String, FamilyLink>()
+    private var incomingLinks = mutableMapOf<String, FamilyLink>()
+    private val familyMembers = mutableListOf<FamilyMember>()
+    private val invitations = mutableListOf<Invitation>()
+    private val locationListeners = mutableMapOf<String, ListenerRegistration>()
+    private var outgoingListener: ListenerRegistration? = null
+    private var incomingListener: ListenerRegistration? = null
+    private var currentUid: String? = null
+    private var updatingSwitch = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (!FamilyFinderApplication.isFirebaseConfigured()) {
+            Toast.makeText(this, "Firebase is not configured", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
+
+        auth = FirebaseAuth.getInstance()
+        db = FirebaseFirestore.getInstance()
+        functions = FirebaseFunctions.getInstance()
+        setContentView(R.layout.activity_main)
+        bindViews()
+        setupLists()
+
+        buttonAddMember.setOnClickListener { addFamilyMember() }
+        findViewById<Button>(R.id.buttonLogout).setOnClickListener {
+            auth.signOut()
+            stopLocationSharing()
+            openAuth()
+        }
+        switchSharing.setOnCheckedChangeListener { _, isChecked ->
+            if (updatingSwitch) return@setOnCheckedChangeListener
+            if (isChecked) requestLocationAccess() else stopLocationSharing()
+        }
+    }
+
+    private fun bindViews() {
+        switchSharing = findViewById(R.id.switchSharing)
+        editAddEmail = findViewById(R.id.editAddEmail)
+        buttonAddMember = findViewById(R.id.buttonAddMember)
+        progress = findViewById(R.id.progressMain)
+        labelInvitations = findViewById(R.id.labelInvitations)
+        textEmptyFamily = findViewById(R.id.textEmptyFamily)
+    }
+
+    private fun setupLists() {
+        val familyRecycler = findViewById<RecyclerView>(R.id.recyclerFamily)
+        val invitationRecycler = findViewById<RecyclerView>(R.id.recyclerInvitations)
+        familyRecycler.layoutManager = LinearLayoutManager(this)
+        invitationRecycler.layoutManager = LinearLayoutManager(this)
+        familyAdapter = FamilyMemberAdapter(
+            onMaps = ::openMaps,
+            onRing = ::sendRing,
+            onRemove = ::confirmRemove
+        )
+        invitationAdapter = InvitationAdapter(
+            onAccept = { respondToInvitation(it, true) },
+            onDecline = { respondToInvitation(it, false) }
+        )
+        familyRecycler.adapter = familyAdapter
+        invitationRecycler.adapter = invitationAdapter
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (!::auth.isInitialized) return
+        val user = auth.currentUser
+        if (user == null) {
+            openAuth()
+            return
+        }
+        currentUid = user.uid
+        listenToLinks(user)
+        updateSharingSwitch()
+        FcmTokenManager.uploadCurrentToken(this)
+        requestNotificationPermission()
+    }
+
+    override fun onStop() {
+        clearListeners()
+        super.onStop()
+    }
+
+    private fun listenToLinks(user: FirebaseUser) {
+        outgoingListener = db.collection("familyLinks")
+            .whereEqualTo("requestedBy", user.uid)
+            .addSnapshotListener { snapshots, error ->
+                if (error != null) {
+                    showError(error)
+                    return@addSnapshotListener
+                }
+                outgoingLinks = snapshots?.documents
+                    ?.mapNotNull { it.toFamilyLink() }
+                    ?.associateBy { it.id }
+                    ?.toMutableMap() ?: mutableMapOf()
+                rebuildLists()
+            }
+        incomingListener = db.collection("familyLinks")
+            .whereEqualTo("addresseeUid", user.uid)
+            .addSnapshotListener { snapshots, error ->
+                if (error != null) {
+                    showError(error)
+                    return@addSnapshotListener
+                }
+                incomingLinks = snapshots?.documents
+                    ?.mapNotNull { it.toFamilyLink() }
+                    ?.associateBy { it.id }
+                    ?.toMutableMap() ?: mutableMapOf()
+                rebuildLists()
+            }
+    }
+
+    private fun rebuildLists() {
+        val uid = currentUid ?: return
+        val allLinks = (outgoingLinks.values + incomingLinks.values).distinctBy { it.id }
+        familyMembers.clear()
+        invitations.clear()
+
+        for (link in allLinks) {
+            when {
+                link.status == "accepted" -> familyMembers += createFamilyMember(link, uid)
+                link.status == "pending" && link.requestedBy == uid -> {
+                    familyMembers += createFamilyMember(link, uid)
+                }
+                link.status == "pending" && link.addresseeUid == uid -> {
+                    invitations += Invitation(
+                        link.id,
+                        link.requestedBy,
+                        link.requestedByName,
+                        link.requestedByEmail
+                    )
+                }
+            }
+        }
+
+        syncLocationListeners()
+        familyAdapter.submitList(familyMembers.toList())
+        invitationAdapter.submitList(invitations.toList())
+        labelInvitations.visibility = if (invitations.isEmpty()) View.GONE else View.VISIBLE
+        textEmptyFamily.visibility = if (familyMembers.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    private fun createFamilyMember(link: FamilyLink, uid: String): FamilyMember {
+        val outgoing = link.requestedBy == uid
+        return FamilyMember(
+            linkId = link.id,
+            uid = FamilyLinkUtils.otherUid(link.requestedBy, link.addresseeUid, uid),
+            name = if (outgoing) link.addresseeName else link.requestedByName,
+            email = if (outgoing) link.addresseeEmail else link.requestedByEmail,
+            status = link.status
+        )
+    }
+
+    private fun syncLocationListeners() {
+        val desiredUids = familyMembers
+            .filter { it.status == "accepted" }
+            .map { it.uid }
+            .toSet()
+
+        locationListeners.keys.filter { it !in desiredUids }.forEach { uid ->
+            locationListeners.remove(uid)?.remove()
+        }
+
+        for (uid in desiredUids) {
+            if (locationListeners.containsKey(uid)) continue
+            val registration = db.collection("locations").document(uid)
+                .addSnapshotListener { snapshot, error ->
+                    if (error != null) return@addSnapshotListener
+                    val member = familyMembers.firstOrNull { it.uid == uid } ?: return@addSnapshotListener
+                    member.location = snapshot?.toLocationInfo()
+                    familyAdapter.submitList(familyMembers.toList())
+                }
+            locationListeners[uid] = registration
+        }
+    }
+
+    private fun addFamilyMember() {
+        val email = editAddEmail.text?.toString()?.trim()?.lowercase() ?: ""
+        if (email.isBlank()) {
+            editAddEmail.error = "Email is required"
+            return
+        }
+        setLoading(true)
+        functions.getHttpsCallable("addFamilyMember")
+            .call(mapOf("email" to email))
+            .addOnSuccessListener {
+                editAddEmail.text?.clear()
+                Toast.makeText(this, "Invitation sent", Toast.LENGTH_SHORT).show()
+            }
+            .addOnFailureListener { showError(it) }
+            .addOnCompleteListener { setLoading(false) }
+    }
+
+    private fun respondToInvitation(invitation: Invitation, accept: Boolean) {
+        setLoading(true)
+        functions.getHttpsCallable("respondToFamilyInvite")
+            .call(mapOf("linkId" to invitation.linkId, "accept" to accept))
+            .addOnSuccessListener {
+                Toast.makeText(
+                    this,
+                    if (accept) "Invitation accepted" else "Invitation declined",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            .addOnFailureListener { showError(it) }
+            .addOnCompleteListener { setLoading(false) }
+    }
+
+    private fun sendRing(member: FamilyMember) {
+        if (member.status != "accepted") return
+        functions.getHttpsCallable("sendRing")
+            .call(mapOf("targetUid" to member.uid))
+            .addOnSuccessListener { result ->
+                val data = result.data as? Map<*, *>
+                val sent = data?.get("sent") as? Boolean
+                val message = when {
+                    sent == true -> "Ring sent to ${member.name}"
+                    data?.get("reason") == "no-token" -> "Could not ring: ${member.name} is not reachable"
+                    else -> "Ring request could not be delivered"
+                }
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            }
+            .addOnFailureListener { showError(it) }
+    }
+
+    private fun confirmRemove(member: FamilyMember) {
+        AlertDialog.Builder(this)
+            .setTitle("Remove ${member.name}?")
+            .setMessage("This will stop location sharing between you.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Remove") { _, _ -> removeMember(member) }
+            .show()
+    }
+
+    private fun removeMember(member: FamilyMember) {
+        functions.getHttpsCallable("removeFamilyMember")
+            .call(mapOf("linkId" to member.linkId))
+            .addOnSuccessListener {
+                Toast.makeText(this, "Member removed", Toast.LENGTH_SHORT).show()
+            }
+            .addOnFailureListener { showError(it) }
+    }
+
+    private fun openMaps(member: FamilyMember) {
+        val location = member.location ?: return
+        if (!location.sharingEnabled) return
+        val label = Uri.encode(member.name)
+        val geoUri = Uri.parse(
+            "geo:${location.latitude},${location.longitude}?q=" +
+                "${location.latitude},${location.longitude}($label)"
+        )
+        val webUri = Uri.parse(
+            "https://maps.google.com/?q=${location.latitude},${location.longitude}"
+        )
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, geoUri))
+        } catch (_: ActivityNotFoundException) {
+            startActivity(Intent(Intent.ACTION_VIEW, webUri))
+        }
+    }
+
+    private fun requestLocationAccess() {
+        if (!hasLocationPermission()) {
+            requestPermissions(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                ),
+                REQUEST_LOCATION
+            )
+        } else {
+            requestBackgroundLocationIfNeeded()
+        }
+    }
+
+    private fun requestBackgroundLocationIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.ACCESS_BACKGROUND_LOCATION
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(
+                arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION),
+                REQUEST_BACKGROUND_LOCATION
+            )
+        } else {
+            startLocationSharing()
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        when (requestCode) {
+            REQUEST_LOCATION -> {
+                if (hasLocationPermission()) {
+                    requestBackgroundLocationIfNeeded()
+                } else {
+                    resetSharingSwitch("Location permission is required to share your location")
+                }
+            }
+            REQUEST_BACKGROUND_LOCATION -> {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+                    ContextCompat.checkSelfPermission(
+                        this,
+                        Manifest.permission.ACCESS_BACKGROUND_LOCATION
+                    ) == PackageManager.PERMISSION_GRANTED
+                ) {
+                    startLocationSharing()
+                } else {
+                    resetSharingSwitch("Background location permission is required for continuous sharing")
+                }
+            }
+        }
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
+        }
+    }
+
+    private fun startLocationSharing() {
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_SHARING, true)
+            .apply()
+        val intent = Intent(this, LocationForegroundService::class.java)
+            .setAction(LocationForegroundService.ACTION_START)
+        ContextCompat.startForegroundService(this, intent)
+        updateSharingSwitch()
+        Toast.makeText(this, "Live location sharing started", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun stopLocationSharing() {
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_SHARING, false)
+            .apply()
+        stopService(Intent(this, LocationForegroundService::class.java))
+        auth.currentUser?.uid?.let { uid ->
+            db.collection("locations").document(uid).delete()
+        }
+        updateSharingSwitch()
+    }
+
+    private fun resetSharingSwitch(message: String) {
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_SHARING, false)
+            .apply()
+        updateSharingSwitch()
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
+    private fun updateSharingSwitch() {
+        updatingSwitch = true
+        switchSharing.isChecked = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .getBoolean(KEY_SHARING, false)
+        updatingSwitch = false
+    }
+
+    private fun hasLocationPermission(): Boolean {
+        return ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun setLoading(loading: Boolean) {
+        progress.visibility = if (loading) View.VISIBLE else View.GONE
+        buttonAddMember.isEnabled = !loading
+    }
+
+    private fun showError(error: Exception) {
+        Toast.makeText(
+            this,
+            error.localizedMessage ?: "Something went wrong",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+
+    private fun clearListeners() {
+        outgoingListener?.remove()
+        incomingListener?.remove()
+        outgoingListener = null
+        incomingListener = null
+        locationListeners.values.forEach { it.remove() }
+        locationListeners.clear()
+        outgoingLinks.clear()
+        incomingLinks.clear()
+    }
+
+    private fun openAuth() {
+        startActivity(Intent(this, AuthActivity::class.java))
+        finish()
+    }
+
+    private fun DocumentSnapshot.toFamilyLink(): FamilyLink? {
+        return FamilyLink(
+            id = id,
+            requestedBy = getString("requestedBy") ?: return null,
+            addresseeUid = getString("addresseeUid") ?: return null,
+            status = getString("status") ?: return null,
+            requestedByName = getString("requestedByName") ?: "",
+            requestedByEmail = getString("requestedByEmail") ?: "",
+            addresseeName = getString("addresseeName") ?: "",
+            addresseeEmail = getString("addresseeEmail") ?: ""
+        )
+    }
+
+    private fun DocumentSnapshot.toLocationInfo(): LocationInfo? {
+        if (!exists()) return null
+        val latitude = (get("latitude") as? Number)?.toDouble() ?: return null
+        val longitude = (get("longitude") as? Number)?.toDouble() ?: return null
+        return LocationInfo(
+            latitude = latitude,
+            longitude = longitude,
+            accuracy = (get("accuracy") as? Number)?.toFloat() ?: 0f,
+            updatedAt = getDate("timestamp"),
+            sharingEnabled = getBoolean("sharingEnabled") ?: false
+        )
+    }
+
+    companion object {
+        private const val PREFS_NAME = "family_finder_preferences"
+        private const val KEY_SHARING = "location_sharing"
+        private const val REQUEST_LOCATION = 2001
+        private const val REQUEST_BACKGROUND_LOCATION = 2002
+        private const val REQUEST_NOTIFICATIONS = 2003
+    }
+}

@@ -1,0 +1,64 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function linkData(firstUid, secondUid) {
+      return get(/databases/$(database)/documents/familyLinks/$(firstUid + '_' + secondUid)).data;
+    }
+
+    function linked(firstUid, secondUid) {
+      return signedIn() && (
+        (
+          exists(/databases/$(database)/documents/familyLinks/$(firstUid + '_' + secondUid)) &&
+          linkData(firstUid, secondUid).status == 'accepted' &&
+          firstUid in linkData(firstUid, secondUid).memberIds &&
+          secondUid in linkData(firstUid, secondUid).memberIds
+        ) ||
+        (
+          exists(/databases/$(database)/documents/familyLinks/$(secondUid + '_' + firstUid)) &&
+          linkData(secondUid, firstUid).status == 'accepted' &&
+          firstUid in linkData(secondUid, firstUid).memberIds &&
+          secondUid in linkData(secondUid, firstUid).memberIds
+        )
+      );
+    }
+
+    match /users/{uid} {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.email == request.auth.token.email;
+    }
+
+    match /familyLinks/{linkId} {
+      allow read: if signedIn() && (
+        request.auth.uid == resource.data.requestedBy ||
+        request.auth.uid == resource.data.addresseeUid
+      );
+      allow write: if false;
+    }
+
+    match /locations/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || linked(request.auth.uid, uid));
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.sharingEnabled is bool
+        && request.resource.data.latitude is number
+        && request.resource.data.longitude is number;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /fcmTokens/{uid} {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.token is string;
+    }
+
+    match /ringRequests/{requestId} {
+      allow read, write: if false;
+    }
+  }
+}
