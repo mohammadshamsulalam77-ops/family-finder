@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Family Finder</string>
+    <string name="tagline">Stay connected, Stay safe!</string>
     <string name="sign_in">Sign in</string>
     <string name="create_account">Create account</string>
     <string name="name">Name</string>

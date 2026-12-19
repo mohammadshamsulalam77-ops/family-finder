@@ -27,7 +27,7 @@
             android:layout_marginTop="8dp"
             android:layout_marginBottom="24dp"
             android:gravity="center"
-            android:text="Consent-based family location sharing"
+            android:text="@string/tagline"
             android:textColor="@color/nexora_deep_blue"
             android:textSize="16sp" />
 
