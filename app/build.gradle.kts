@@ -3,12 +3,25 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val firebaseApiKey = providers.gradleProperty("FIREBASE_API_KEY").orElse("")
-val firebaseAppId = providers.gradleProperty("FIREBASE_APP_ID").orElse("")
-val firebaseProjectId = providers.gradleProperty("FIREBASE_PROJECT_ID").orElse("")
-val firebaseAuthDomain = providers.gradleProperty("FIREBASE_AUTH_DOMAIN").orElse("")
-val firebaseStorageBucket = providers.gradleProperty("FIREBASE_STORAGE_BUCKET").orElse("")
-val firebaseMessagingSenderId = providers.gradleProperty("FIREBASE_MESSAGING_SENDER_ID").orElse("")
+val localProperties = java.util.Properties()
+val localPropertiesFile = java.io.File(rootDir, "local.properties")
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.inputStream().use { localProperties.load(it) }
+}
+
+fun firebaseProperty(name: String): String {
+    return providers.gradleProperty(name)
+        .orElse(providers.environmentVariable(name))
+        .orElse(localProperties.getProperty(name) ?: "")
+        .get()
+}
+
+val firebaseApiKey = firebaseProperty("FIREBASE_API_KEY")
+val firebaseAppId = firebaseProperty("FIREBASE_APP_ID")
+val firebaseProjectId = firebaseProperty("FIREBASE_PROJECT_ID")
+val firebaseAuthDomain = firebaseProperty("FIREBASE_AUTH_DOMAIN")
+val firebaseStorageBucket = firebaseProperty("FIREBASE_STORAGE_BUCKET")
+val firebaseMessagingSenderId = firebaseProperty("FIREBASE_MESSAGING_SENDER_ID")
 
 fun buildConfigValue(value: String): String {
     return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
@@ -22,15 +35,15 @@ android {
         applicationId = "com.familyfinder.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "FIREBASE_API_KEY", buildConfigValue(firebaseApiKey.get()))
-        buildConfigField("String", "FIREBASE_APP_ID", buildConfigValue(firebaseAppId.get()))
-        buildConfigField("String", "FIREBASE_PROJECT_ID", buildConfigValue(firebaseProjectId.get()))
-        buildConfigField("String", "FIREBASE_AUTH_DOMAIN", buildConfigValue(firebaseAuthDomain.get()))
-        buildConfigField("String", "FIREBASE_STORAGE_BUCKET", buildConfigValue(firebaseStorageBucket.get()))
-        buildConfigField("String", "FIREBASE_MESSAGING_SENDER_ID", buildConfigValue(firebaseMessagingSenderId.get()))
+        buildConfigField("String", "FIREBASE_API_KEY", buildConfigValue(firebaseApiKey))
+        buildConfigField("String", "FIREBASE_APP_ID", buildConfigValue(firebaseAppId))
+        buildConfigField("String", "FIREBASE_PROJECT_ID", buildConfigValue(firebaseProjectId))
+        buildConfigField("String", "FIREBASE_AUTH_DOMAIN", buildConfigValue(firebaseAuthDomain))
+        buildConfigField("String", "FIREBASE_STORAGE_BUCKET", buildConfigValue(firebaseStorageBucket))
+        buildConfigField("String", "FIREBASE_MESSAGING_SENDER_ID", buildConfigValue(firebaseMessagingSenderId))
     }
 
     buildTypes {
