@@ -1,9 +1,12 @@
 package com.familyfinder.app.main
 
+import android.graphics.BitmapFactory
+import android.util.Base64
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.familyfinder.app.R
@@ -34,6 +37,8 @@ class FamilyMemberAdapter(
     override fun getItemCount(): Int = items.size
 
     inner class ViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+        private val textAvatar = itemView.findViewById<TextView>(R.id.textAvatar)
+        private val imagePhoto = itemView.findViewById<ImageView>(R.id.imagePhoto)
         private val textName = itemView.findViewById<TextView>(R.id.textName)
         private val textEmail = itemView.findViewById<TextView>(R.id.textEmail)
         private val textStatus = itemView.findViewById<TextView>(R.id.textStatus)
@@ -44,6 +49,20 @@ class FamilyMemberAdapter(
 
         fun bind(member: FamilyMember) {
             textName.text = member.name.ifBlank { member.email }
+            textAvatar.text = member.name.trim().take(2).uppercase().ifBlank { "?" }
+            val photoBytes = member.photoData
+                ?.takeIf { it.isNotBlank() }
+                ?.let { encoded -> runCatching { Base64.decode(encoded, Base64.DEFAULT) }.getOrNull() }
+            val bitmap = photoBytes?.let { bytes ->
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            }
+            if (bitmap != null) {
+                imagePhoto.setImageBitmap(bitmap)
+                imagePhoto.visibility = View.VISIBLE
+            } else {
+                imagePhoto.setImageDrawable(null)
+                imagePhoto.visibility = View.GONE
+            }
             textEmail.text = member.email
             textStatus.text = if (member.status == "accepted") "Connected" else "Invitation pending"
 

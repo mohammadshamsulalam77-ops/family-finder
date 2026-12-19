@@ -8,4 +8,14 @@
         <item name="android:statusBarColor">@color/primary_dark</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
+
+    <style name="Theme.FamilyFinder.Auth" parent="Theme.FamilyFinder">
+        <item name="colorPrimary">@color/nexora_deep_blue</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorOnSurface">@color/nexora_deep_blue</item>
+        <item name="colorOnSurfaceVariant">@color/nexora_deep_blue</item>
+        <item name="colorOutline">@color/nexora_deep_blue</item>
+        <item name="android:textColorPrimary">@color/nexora_deep_blue</item>
+        <item name="android:textColorSecondary">@color/nexora_deep_blue</item>
+    </style>
 </resources>

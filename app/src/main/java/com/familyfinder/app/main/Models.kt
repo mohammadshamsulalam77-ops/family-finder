@@ -24,10 +24,11 @@ data class LocationInfo(
 data class FamilyMember(
     val linkId: String,
     val uid: String,
-    val name: String,
-    val email: String,
+    var name: String,
+    var email: String,
     val status: String,
-    var location: LocationInfo? = null
+    var location: LocationInfo? = null,
+    var photoData: String? = null
 )
 
 data class Invitation(

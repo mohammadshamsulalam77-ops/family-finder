@@ -31,6 +31,24 @@
             android:textColor="@color/nexora_deep_blue"
             android:textSize="16sp" />
 
+        <ImageView
+            android:id="@+id/photoPreview"
+            android:layout_width="96dp"
+            android:layout_height="96dp"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/avatar_background"
+            android:contentDescription="@string/profile_photo"
+            android:scaleType="centerCrop"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/buttonChoosePhoto"
+            style="?attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/add_photo"
+            android:textColor="@color/nexora_deep_blue" />
+
         <com.google.android.material.button.MaterialButtonToggleGroup
             android:id="@+id/authModeToggle"
             android:layout_width="match_parent"

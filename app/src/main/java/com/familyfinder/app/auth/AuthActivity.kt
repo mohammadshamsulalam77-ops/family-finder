@@ -1,11 +1,16 @@
 package com.familyfinder.app.auth
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Bundle
+import android.util.Base64
 import android.view.View
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.familyfinder.app.FamilyFinderApplication
 import com.familyfinder.app.R
@@ -18,6 +23,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import java.io.ByteArrayOutputStream
 
 class AuthActivity : AppCompatActivity() {
     private lateinit var nameInputLayout: TextInputLayout
@@ -28,17 +34,48 @@ class AuthActivity : AppCompatActivity() {
     private lateinit var buttonSignIn: MaterialButton
     private lateinit var buttonCreateAccount: MaterialButton
     private lateinit var buttonAuthSubmit: Button
+    private lateinit var buttonChoosePhoto: Button
+    private lateinit var photoPreview: ImageView
     private lateinit var progress: ProgressBar
     private lateinit var textError: TextView
 
     private val auth by lazy { FirebaseAuth.getInstance() }
     private val db by lazy { FirebaseFirestore.getInstance() }
     private var signUpMode = false
+    private var photoData: String? = null
+    private val photoPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        try {
+            val bitmap = contentResolver.openInputStream(uri)?.use { input ->
+                BitmapFactory.decodeStream(input)
+            }
+            if (bitmap == null) {
+                showError("Could not read photo")
+                return@registerForActivityResult
+            }
+            val maxSize = 256
+            val scale = minOf(1f, maxSize.toFloat() / bitmap.width, maxSize.toFloat() / bitmap.height)
+            val scaled = Bitmap.createScaledBitmap(
+                bitmap,
+                (bitmap.width * scale).toInt().coerceAtLeast(1),
+                (bitmap.height * scale).toInt().coerceAtLeast(1),
+                true
+            )
+            val output = ByteArrayOutputStream()
+            scaled.compress(Bitmap.CompressFormat.JPEG, 70, output)
+            photoData = Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+            photoPreview.setImageBitmap(scaled)
+            photoPreview.visibility = View.VISIBLE
+        } catch (error: Exception) {
+            showError(error.localizedMessage ?: "Could not read photo")
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_auth)
         bindViews()
+        buttonChoosePhoto.setOnClickListener { photoPicker.launch("image/*") }
 
         buttonSignIn.isChecked = true
         authModeToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
@@ -73,12 +110,16 @@ class AuthActivity : AppCompatActivity() {
         buttonSignIn = findViewById(R.id.buttonSignIn)
         buttonCreateAccount = findViewById(R.id.buttonCreateAccount)
         buttonAuthSubmit = findViewById(R.id.buttonAuthSubmit)
+        buttonChoosePhoto = findViewById(R.id.buttonChoosePhoto)
+        photoPreview = findViewById(R.id.photoPreview)
         progress = findViewById(R.id.progressAuth)
         textError = findViewById(R.id.textAuthError)
     }
 
     private fun updateAuthMode() {
         nameInputLayout.visibility = if (signUpMode) View.VISIBLE else View.GONE
+        buttonChoosePhoto.visibility = if (signUpMode) View.VISIBLE else View.GONE
+        photoPreview.visibility = if (signUpMode && photoData != null) View.VISIBLE else View.GONE
         buttonAuthSubmit.text = if (signUpMode) {
             getString(R.string.create_account)
         } else {
@@ -127,6 +168,7 @@ class AuthActivity : AppCompatActivity() {
                         "displayName" to name,
                         "createdAt" to FieldValue.serverTimestamp()
                     )
+                    photoData?.let { data["photoData"] = it }
                     db.collection("users").document(user.uid).set(data)
                         .addOnCompleteListener { openMain() }
                 }

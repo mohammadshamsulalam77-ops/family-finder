@@ -53,6 +53,7 @@ class MainActivity : AppCompatActivity() {
     private val familyMembers = mutableListOf<FamilyMember>()
     private val invitations = mutableListOf<Invitation>()
     private val locationListeners = mutableMapOf<String, ListenerRegistration>()
+    private val profileListeners = mutableMapOf<String, ListenerRegistration>()
     private var outgoingListener: ListenerRegistration? = null
     private var incomingListener: ListenerRegistration? = null
     private var ringListener: ListenerRegistration? = null
@@ -251,16 +252,38 @@ class MainActivity : AppCompatActivity() {
 
     private fun createFamilyMember(link: FamilyLink, uid: String): FamilyMember {
         val outgoing = link.requestedBy == uid
+        val email = if (outgoing) link.addresseeEmail else link.requestedByEmail
+        val name = if (outgoing) link.addresseeName else link.requestedByName
         return FamilyMember(
             linkId = link.id,
             uid = FamilyLinkUtils.otherUid(link.requestedBy, link.addresseeUid, uid),
-            name = if (outgoing) link.addresseeName else link.requestedByName,
-            email = if (outgoing) link.addresseeEmail else link.requestedByEmail,
+            name = name.ifBlank { email },
+            email = email,
             status = link.status
         )
     }
 
     private fun syncLocationListeners() {
+        val desiredProfileUids = familyMembers.map { it.uid }.toSet()
+        profileListeners.keys.filter { it !in desiredProfileUids }.forEach { uid ->
+            profileListeners.remove(uid)?.remove()
+        }
+        for (uid in desiredProfileUids) {
+            if (profileListeners.containsKey(uid)) continue
+            val registration = db.collection("users").document(uid)
+                .addSnapshotListener { snapshot, error ->
+                    if (error != null) return@addSnapshotListener
+                    val member = familyMembers.firstOrNull { it.uid == uid } ?: return@addSnapshotListener
+                    val profileName = snapshot?.getString("displayName")
+                    if (!profileName.isNullOrBlank()) member.name = profileName
+                    val profileEmail = snapshot?.getString("email")
+                    if (!profileEmail.isNullOrBlank() && member.email.isBlank()) member.email = profileEmail
+                    member.photoData = snapshot?.getString("photoData")
+                    familyAdapter.submitList(familyMembers.toList())
+                }
+            profileListeners[uid] = registration
+        }
+
         val desiredUids = familyMembers
             .filter { it.status == "accepted" }
             .map { it.uid }
@@ -417,13 +440,13 @@ class MainActivity : AppCompatActivity() {
     private fun openMaps(member: FamilyMember) {
         val location = member.location ?: return
         if (!location.sharingEnabled) return
-        val label = Uri.encode(member.name)
+        val label = Uri.encode(member.name.ifBlank { member.email })
         val geoUri = Uri.parse(
             "geo:${location.latitude},${location.longitude}?q=" +
                 "${location.latitude},${location.longitude}($label)"
         )
         val webUri = Uri.parse(
-            "https://maps.google.com/?q=${location.latitude},${location.longitude}"
+            "https://maps.google.com/?q=${location.latitude},${location.longitude}($label)"
         )
         try {
             startActivity(Intent(Intent.ACTION_VIEW, geoUri))
@@ -637,6 +660,8 @@ class MainActivity : AppCompatActivity() {
         seenRingIds.clear()
         locationListeners.values.forEach { it.remove() }
         locationListeners.clear()
+        profileListeners.values.forEach { it.remove() }
+        profileListeners.clear()
         outgoingLinks.clear()
         incomingLinks.clear()
     }

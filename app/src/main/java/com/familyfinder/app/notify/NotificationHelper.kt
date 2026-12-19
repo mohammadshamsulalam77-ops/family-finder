@@ -74,10 +74,18 @@ object NotificationHelper {
 
     fun showRing(context: Context, fromName: String, requestId: String) {
         val ringSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+        val stopIntent = Intent(context, RingStopReceiver::class.java)
+            .putExtra(RingStopReceiver.EXTRA_REQUEST_ID, requestId)
+        val stopPendingIntent = PendingIntent.getBroadcast(
+            context,
+            requestId.hashCode(),
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val notification = NotificationCompat.Builder(context, CHANNEL_RING)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("$fromName is ringing you")
-            .setContentText("Tap to open Family Finder")
+            .setContentText("Use Stop ring to silence the alert")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setSound(ringSound)
@@ -85,6 +93,13 @@ object NotificationHelper {
             .setTimeoutAfter(60_000)
             .setContentIntent(openAppPendingIntent(context))
             .setAutoCancel(true)
+            .addAction(
+                NotificationCompat.Action.Builder(
+                    R.drawable.ic_notification,
+                    context.getString(R.string.stop_ring),
+                    stopPendingIntent
+                ).build()
+            )
             .build()
         notify(context, requestId.hashCode(), notification)
     }
