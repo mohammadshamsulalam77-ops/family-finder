@@ -8,6 +8,8 @@
     <string name="password">Password</string>
     <string name="add_family_member">Add family member</string>
     <string name="share_location">Share my live location</string>
+    <string name="high_accuracy">High accuracy (uses more battery)</string>
+    <string name="high_accuracy_description">Off: Normal / battery-saving location</string>
     <string name="family_members">Family members</string>
     <string name="invitations">Invitations</string>
     <string name="logout">Log out</string>

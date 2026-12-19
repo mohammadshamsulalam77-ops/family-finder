@@ -7,6 +7,7 @@ Family Finder is a native Android app for consent-based family location sharing 
 - Email/password accounts through Firebase Authentication.
 - Family invitations by email with explicit accept/decline consent.
 - Live location sharing through a foreground location service.
+- Optional High accuracy mode with a Normal / battery-saving default.
 - Family members can open a shared location in Maps.
 - Ring alerts deliver vibration and ringtone through Firebase Cloud Messaging.
 - Members can revoke a connection, which immediately stops location access.
@@ -76,8 +77,9 @@ GitHub Actions runs the same checks and uploads `family-finder-debug-apk` as a w
 2. One member enters the other member's email and selects **Add family member**.
 3. The invited member opens the app and accepts the invitation.
 4. Each member enables **Share my live location** and grants location access.
-5. For continuous background sharing, choose **Allow all the time** for location and allow notifications. Battery optimization may also need to be disabled for Family Finder.
-6. Use **Ring** on a connected member's card to send a vibration and ringtone alert.
+5. Leave **High accuracy** off for Normal / battery-saving updates, or turn it on when precise GPS location is needed. High accuracy uses more battery.
+6. For continuous background sharing, choose **Allow all the time** for location and allow notifications. Battery optimization may also need to be disabled for Family Finder.
+7. Use **Ring** on a connected member's card to send a vibration and ringtone alert.
 
 Android can reset background location permission on some devices or after app updates. The app may ask for permission again. Ring delivery requires the target app to be installed, notifications enabled and an FCM token registered.
 

@@ -55,7 +55,9 @@ class LocationForegroundService : Service() {
             return
         }
 
-        val notification = NotificationHelper.locationNotification(this)
+        fusedLocationClient.removeLocationUpdates(locationCallback)
+        val highAccuracy = LocationSettings.isHighAccuracy(this)
+        val notification = NotificationHelper.locationNotification(this, highAccuracy)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
                 NOTIFICATION_ID,
@@ -66,13 +68,23 @@ class LocationForegroundService : Service() {
             startForeground(NOTIFICATION_ID, notification)
         }
 
-        val request = LocationRequest.Builder(
-            Priority.PRIORITY_BALANCED_POWER_ACCURACY,
-            UPDATE_INTERVAL_MILLIS
-        )
-            .setMinUpdateIntervalMillis(FASTEST_UPDATE_INTERVAL_MILLIS)
-            .setMaxUpdateDelayMillis(MAX_UPDATE_DELAY_MILLIS)
-            .build()
+        val request = if (highAccuracy) {
+            LocationRequest.Builder(
+                Priority.PRIORITY_HIGH_ACCURACY,
+                HIGH_ACCURACY_UPDATE_INTERVAL_MILLIS
+            )
+                .setMinUpdateIntervalMillis(HIGH_ACCURACY_FASTEST_UPDATE_INTERVAL_MILLIS)
+                .setMaxUpdateDelayMillis(HIGH_ACCURACY_MAX_UPDATE_DELAY_MILLIS)
+                .build()
+        } else {
+            LocationRequest.Builder(
+                Priority.PRIORITY_BALANCED_POWER_ACCURACY,
+                UPDATE_INTERVAL_MILLIS
+            )
+                .setMinUpdateIntervalMillis(FASTEST_UPDATE_INTERVAL_MILLIS)
+                .setMaxUpdateDelayMillis(MAX_UPDATE_DELAY_MILLIS)
+                .build()
+        }
 
         fusedLocationClient.getLastLocation().addOnSuccessListener { location ->
             location?.let { uploadLocation(it) }
@@ -136,5 +148,8 @@ class LocationForegroundService : Service() {
         private const val UPDATE_INTERVAL_MILLIS = 60_000L
         private const val FASTEST_UPDATE_INTERVAL_MILLIS = 30_000L
         private const val MAX_UPDATE_DELAY_MILLIS = 120_000L
+        private const val HIGH_ACCURACY_UPDATE_INTERVAL_MILLIS = 15_000L
+        private const val HIGH_ACCURACY_FASTEST_UPDATE_INTERVAL_MILLIS = 5_000L
+        private const val HIGH_ACCURACY_MAX_UPDATE_DELAY_MILLIS = 30_000L
     }
 }

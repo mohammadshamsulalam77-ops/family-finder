@@ -55,11 +55,17 @@ object NotificationHelper {
         )
     }
 
-    fun locationNotification(context: Context): Notification {
+    fun locationNotification(context: Context, highAccuracy: Boolean): Notification {
         return NotificationCompat.Builder(context, CHANNEL_LOCATION)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.app_name))
-            .setContentText("Live location sharing is active")
+            .setContentText(
+                if (highAccuracy) {
+                    "High accuracy location sharing is active"
+                } else {
+                    "Normal battery-saving location sharing is active"
+                }
+            )
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)
             .setContentIntent(openAppPendingIntent(context))

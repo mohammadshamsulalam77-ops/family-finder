@@ -21,6 +21,7 @@ import com.familyfinder.app.FamilyFinderApplication
 import com.familyfinder.app.R
 import com.familyfinder.app.auth.AuthActivity
 import com.familyfinder.app.location.LocationForegroundService
+import com.familyfinder.app.location.LocationSettings
 import com.familyfinder.app.notify.FcmTokenManager
 import com.familyfinder.app.util.FamilyLinkUtils
 import com.google.android.material.switchmaterial.SwitchMaterial
@@ -37,6 +38,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var db: FirebaseFirestore
     private lateinit var functions: FirebaseFunctions
     private lateinit var switchSharing: SwitchMaterial
+    private lateinit var switchHighAccuracy: SwitchMaterial
     private lateinit var editAddEmail: TextInputEditText
     private lateinit var buttonAddMember: Button
     private lateinit var progress: ProgressBar
@@ -80,10 +82,23 @@ class MainActivity : AppCompatActivity() {
             if (updatingSwitch) return@setOnCheckedChangeListener
             if (isChecked) requestLocationAccess() else stopLocationSharing()
         }
+        switchHighAccuracy.setOnCheckedChangeListener { _, isChecked ->
+            if (updatingSwitch) return@setOnCheckedChangeListener
+            if (isChecked && !hasFineLocationPermission()) {
+                setHighAccuracySwitch(false)
+                requestPermissions(
+                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION),
+                    REQUEST_HIGH_ACCURACY_PERMISSION
+                )
+            } else {
+                applyHighAccuracyMode(isChecked)
+            }
+        }
     }
 
     private fun bindViews() {
         switchSharing = findViewById(R.id.switchSharing)
+        switchHighAccuracy = findViewById(R.id.switchHighAccuracy)
         editAddEmail = findViewById(R.id.editAddEmail)
         buttonAddMember = findViewById(R.id.buttonAddMember)
         progress = findViewById(R.id.progressMain)
@@ -120,6 +135,7 @@ class MainActivity : AppCompatActivity() {
         currentUid = user.uid
         listenToLinks(user)
         updateSharingSwitch()
+        updateHighAccuracySwitch()
         FcmTokenManager.uploadCurrentToken(this)
         requestNotificationPermission()
     }
@@ -363,6 +379,19 @@ class MainActivity : AppCompatActivity() {
                     resetSharingSwitch("Background location permission is required for continuous sharing")
                 }
             }
+            REQUEST_HIGH_ACCURACY_PERMISSION -> {
+                if (hasFineLocationPermission()) {
+                    applyHighAccuracyMode(true)
+                    updateHighAccuracySwitch()
+                } else {
+                    updateHighAccuracySwitch()
+                    Toast.makeText(
+                        this,
+                        "Precise location permission is required for high accuracy",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
         }
     }
 
@@ -415,6 +444,45 @@ class MainActivity : AppCompatActivity() {
         switchSharing.isChecked = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
             .getBoolean(KEY_SHARING, false)
         updatingSwitch = false
+    }
+
+    private fun applyHighAccuracyMode(enabled: Boolean) {
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_HIGH_ACCURACY, enabled)
+            .apply()
+        Toast.makeText(
+            this,
+            if (enabled) "High accuracy mode enabled" else "Normal battery-saving mode enabled",
+            Toast.LENGTH_SHORT
+        ).show()
+        if (getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                .getBoolean(KEY_SHARING, false)
+        ) {
+            val intent = Intent(this, LocationForegroundService::class.java)
+                .setAction(LocationForegroundService.ACTION_START)
+            ContextCompat.startForegroundService(this, intent)
+        }
+    }
+
+    private fun setHighAccuracySwitch(checked: Boolean) {
+        updatingSwitch = true
+        switchHighAccuracy.isChecked = checked
+        updatingSwitch = false
+    }
+
+    private fun updateHighAccuracySwitch() {
+        setHighAccuracySwitch(
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                .getBoolean(KEY_HIGH_ACCURACY, false)
+        )
+    }
+
+    private fun hasFineLocationPermission(): Boolean {
+        return ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
     }
 
     private fun hasLocationPermission(): Boolean {
@@ -483,10 +551,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
-        private const val PREFS_NAME = "family_finder_preferences"
-        private const val KEY_SHARING = "location_sharing"
+        private const val PREFS_NAME = LocationSettings.PREFS_NAME
+        private const val KEY_SHARING = LocationSettings.KEY_SHARING
+        private const val KEY_HIGH_ACCURACY = LocationSettings.KEY_HIGH_ACCURACY
         private const val REQUEST_LOCATION = 2001
         private const val REQUEST_BACKGROUND_LOCATION = 2002
         private const val REQUEST_NOTIFICATIONS = 2003
+        private const val REQUEST_HIGH_ACCURACY_PERMISSION = 2004
     }
 }
