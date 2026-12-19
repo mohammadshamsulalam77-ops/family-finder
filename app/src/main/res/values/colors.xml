@@ -7,6 +7,7 @@
     <color name="background">#F5F7FA</color>
     <color name="text_primary">#1B1B1B</color>
     <color name="text_secondary">#5F6368</color>
-    <color name="nextdoor_green">#8ED500</color>
-    <color name="nextdoor_dark_green">#19975D</color>
+    <color name="google_red">#EA4335</color>
+    <color name="google_gold">#FBBC04</color>
+    <color name="nexora_deep_blue">#003B73</color>
 </resources>

@@ -10,53 +10,81 @@ import androidx.appcompat.app.AppCompatActivity
 import com.familyfinder.app.FamilyFinderApplication
 import com.familyfinder.app.R
 import com.familyfinder.app.main.MainActivity
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 
 class AuthActivity : AppCompatActivity() {
+    private lateinit var nameInputLayout: TextInputLayout
     private lateinit var editName: TextInputEditText
     private lateinit var editEmail: TextInputEditText
     private lateinit var editPassword: TextInputEditText
-    private lateinit var buttonSignIn: Button
-    private lateinit var buttonCreateAccount: Button
+    private lateinit var authModeToggle: MaterialButtonToggleGroup
+    private lateinit var buttonSignIn: MaterialButton
+    private lateinit var buttonCreateAccount: MaterialButton
+    private lateinit var buttonAuthSubmit: Button
     private lateinit var progress: ProgressBar
     private lateinit var textError: TextView
 
     private val auth by lazy { FirebaseAuth.getInstance() }
     private val db by lazy { FirebaseFirestore.getInstance() }
+    private var signUpMode = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_auth)
         bindViews()
 
+        buttonSignIn.isChecked = true
+        authModeToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (isChecked) {
+                signUpMode = checkedId == R.id.buttonCreateAccount
+                updateAuthMode()
+            }
+        }
+        updateAuthMode()
+
         if (!FamilyFinderApplication.isFirebaseConfigured()) {
-            buttonSignIn.isEnabled = false
-            buttonCreateAccount.isEnabled = false
-            showError("Firebase is not configured. Add the keys to local.properties.")
+            val message = "Firebase is not configured. Authentication is unavailable until setup is complete."
+            buttonAuthSubmit.setOnClickListener { showError(message) }
             return
         }
 
+        buttonAuthSubmit.setOnClickListener {
+            if (signUpMode) createAccount() else signIn()
+        }
         if (auth.currentUser != null) {
             openMain()
             return
         }
-
-        buttonSignIn.setOnClickListener { signIn() }
-        buttonCreateAccount.setOnClickListener { createAccount() }
     }
 
     private fun bindViews() {
+        nameInputLayout = findViewById(R.id.nameInputLayout)
         editName = findViewById(R.id.editName)
         editEmail = findViewById(R.id.editEmail)
         editPassword = findViewById(R.id.editPassword)
+        authModeToggle = findViewById(R.id.authModeToggle)
         buttonSignIn = findViewById(R.id.buttonSignIn)
         buttonCreateAccount = findViewById(R.id.buttonCreateAccount)
+        buttonAuthSubmit = findViewById(R.id.buttonAuthSubmit)
         progress = findViewById(R.id.progressAuth)
         textError = findViewById(R.id.textAuthError)
+    }
+
+    private fun updateAuthMode() {
+        nameInputLayout.visibility = if (signUpMode) View.VISIBLE else View.GONE
+        buttonAuthSubmit.text = if (signUpMode) {
+            getString(R.string.create_account)
+        } else {
+            getString(R.string.sign_in)
+        }
+        textError.visibility = View.GONE
     }
 
     private fun signIn() {
@@ -122,6 +150,7 @@ class AuthActivity : AppCompatActivity() {
 
     private fun setLoading(loading: Boolean) {
         progress.visibility = if (loading) View.VISIBLE else View.GONE
+        buttonAuthSubmit.isEnabled = !loading
         buttonSignIn.isEnabled = !loading
         buttonCreateAccount.isEnabled = !loading
     }
