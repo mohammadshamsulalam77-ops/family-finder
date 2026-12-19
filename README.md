@@ -70,7 +70,7 @@ With JDK 17 and Android SDK 34 installed:
 
 Install `app/build/outputs/apk/debug/app-debug.apk` on an Android device.
 
-GitHub Actions runs the same checks and uploads `family-finder-debug-apk` as a workflow artifact. To make that APK Firebase-ready, add the six Firebase values above as GitHub Actions secrets with the same names. Without them, authentication remains unavailable until Firebase is configured.
+GitHub Actions runs the same checks and uploads `family-finder-debug-apk` as a workflow artifact. For Firebase sign-in and Firestore, the three mandatory GitHub Actions secrets are `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, and `FIREBASE_PROJECT_ID`. `FIREBASE_AUTH_DOMAIN`, `FIREBASE_STORAGE_BUCKET`, and `FIREBASE_MESSAGING_SENDER_ID` are optional for this free version and may be blank. Without the three mandatory values, authentication remains unavailable.
 
 ## Use the app
 
