@@ -10,10 +10,8 @@ service cloud.firestore {
     }
 
     match /familyLinks/{linkId} {
-      allow read: if request.auth != null && (
-        request.auth.uid == resource.data.requestedBy ||
-        request.auth.uid == resource.data.addresseeUid
-      );
+      allow read: if request.auth != null && request.auth.uid == resource.data.requestedBy;
+      allow read: if request.auth != null && request.auth.uid == resource.data.addresseeUid;
       allow create: if request.auth != null
         && request.resource.data.requestedBy == request.auth.uid
         && request.resource.data.addresseeUid != request.auth.uid
@@ -28,48 +26,37 @@ service cloud.firestore {
         && linkId == request.auth.uid + '_' + request.resource.data.addresseeUid
         && !exists(/databases/$(database)/documents/familyLinks/$(request.resource.data.addresseeUid + '_' + request.auth.uid))
         && get(/databases/$(database)/documents/users/$(request.resource.data.addresseeUid)).data.email == request.resource.data.addresseeEmail;
-      allow update: if request.auth != null && (
-        request.auth.uid == resource.data.requestedBy ||
-        request.auth.uid == resource.data.addresseeUid
-      ) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
-        && (
-          (
-            resource.data.status == 'pending' &&
-            request.auth.uid == resource.data.addresseeUid &&
-            request.resource.data.status in ['accepted', 'declined']
-          ) ||
-          (
-            resource.data.status in ['pending', 'accepted'] &&
-            request.resource.data.status == 'revoked'
-          ) ||
-          (
-            resource.data.status in ['declined', 'revoked'] &&
-            request.auth.uid == resource.data.requestedBy &&
-            request.resource.data.status == 'pending'
-          )
-        );
-      allow delete: if request.auth != null && (
-        request.auth.uid == resource.data.requestedBy ||
-        request.auth.uid == resource.data.addresseeUid
-      );
+      allow update: if request.auth != null
+        && request.auth.uid == resource.data.addresseeUid
+        && resource.data.status == 'pending'
+        && request.resource.data.status in ['accepted', 'declined']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow update: if request.auth != null
+        && (request.auth.uid == resource.data.requestedBy || request.auth.uid == resource.data.addresseeUid)
+        && resource.data.status in ['pending', 'accepted']
+        && request.resource.data.status == 'revoked'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow update: if request.auth != null
+        && request.auth.uid == resource.data.requestedBy
+        && resource.data.status in ['declined', 'revoked']
+        && request.resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if request.auth != null && request.auth.uid == resource.data.requestedBy;
+      allow delete: if request.auth != null && request.auth.uid == resource.data.addresseeUid;
     }
 
     match /locations/{uid} {
-      allow read: if request.auth != null && (
-        request.auth.uid == uid ||
-        (
-          exists(/databases/$(database)/documents/familyLinks/$(request.auth.uid + '_' + uid)) &&
-          get(/databases/$(database)/documents/familyLinks/$(request.auth.uid + '_' + uid)).data.status == 'accepted' &&
-          request.auth.uid in get(/databases/$(database)/documents/familyLinks/$(request.auth.uid + '_' + uid)).data.memberIds &&
-          uid in get(/databases/$(database)/documents/familyLinks/$(request.auth.uid + '_' + uid)).data.memberIds
-        ) ||
-        (
-          exists(/databases/$(database)/documents/familyLinks/$(uid + '_' + request.auth.uid)) &&
-          get(/databases/$(database)/documents/familyLinks/$(uid + '_' + request.auth.uid)).data.status == 'accepted' &&
-          request.auth.uid in get(/databases/$(database)/documents/familyLinks/$(uid + '_' + request.auth.uid)).data.memberIds &&
-          uid in get(/databases/$(database)/documents/familyLinks/$(uid + '_' + request.auth.uid)).data.memberIds
-        )
-      );
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow read: if request.auth != null
+        && exists(/databases/$(database)/documents/familyLinks/$(request.auth.uid + '_' + uid))
+        && get(/databases/$(database)/documents/familyLinks/$(request.auth.uid + '_' + uid)).data.status == 'accepted'
+        && request.auth.uid in get(/databases/$(database)/documents/familyLinks/$(request.auth.uid + '_' + uid)).data.memberIds
+        && uid in get(/databases/$(database)/documents/familyLinks/$(request.auth.uid + '_' + uid)).data.memberIds;
+      allow read: if request.auth != null
+        && exists(/databases/$(database)/documents/familyLinks/$(uid + '_' + request.auth.uid))
+        && get(/databases/$(database)/documents/familyLinks/$(uid + '_' + request.auth.uid)).data.status == 'accepted'
+        && request.auth.uid in get(/databases/$(database)/documents/familyLinks/$(uid + '_' + request.auth.uid)).data.memberIds
+        && uid in get(/databases/$(database)/documents/familyLinks/$(uid + '_' + request.auth.uid)).data.memberIds;
       allow create, update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.uid == uid
         && request.resource.data.sharingEnabled is bool
@@ -91,24 +78,21 @@ service cloud.firestore {
         && request.resource.data.targetUid != request.auth.uid
         && request.resource.data.status == 'pending'
         && request.resource.data.fromName is string
-        && (
-          (
-            exists(/databases/$(database)/documents/familyLinks/$(request.auth.uid + '_' + request.resource.data.targetUid)) &&
-            get(/databases/$(database)/documents/familyLinks/$(request.auth.uid + '_' + request.resource.data.targetUid)).data.status == 'accepted' &&
-            request.auth.uid in get(/databases/$(database)/documents/familyLinks/$(request.auth.uid + '_' + request.resource.data.targetUid)).data.memberIds &&
-            request.resource.data.targetUid in get(/databases/$(database)/documents/familyLinks/$(request.auth.uid + '_' + request.resource.data.targetUid)).data.memberIds
-          ) ||
-          (
-            exists(/databases/$(database)/documents/familyLinks/$(request.resource.data.targetUid + '_' + request.auth.uid)) &&
-            get(/databases/$(database)/documents/familyLinks/$(request.resource.data.targetUid + '_' + request.auth.uid)).data.status == 'accepted' &&
-            request.auth.uid in get(/databases/$(database)/documents/familyLinks/$(request.resource.data.targetUid + '_' + request.auth.uid)).data.memberIds &&
-            request.resource.data.targetUid in get(/databases/$(database)/documents/familyLinks/$(request.resource.data.targetUid + '_' + request.auth.uid)).data.memberIds
-          )
-        );
-      allow read: if request.auth != null && (
-        request.auth.uid == resource.data.targetUid ||
-        request.auth.uid == resource.data.fromUid
-      );
+        && exists(/databases/$(database)/documents/familyLinks/$(request.auth.uid + '_' + request.resource.data.targetUid))
+        && get(/databases/$(database)/documents/familyLinks/$(request.auth.uid + '_' + request.resource.data.targetUid)).data.status == 'accepted'
+        && request.auth.uid in get(/databases/$(database)/documents/familyLinks/$(request.auth.uid + '_' + request.resource.data.targetUid)).data.memberIds
+        && request.resource.data.targetUid in get(/databases/$(database)/documents/familyLinks/$(request.auth.uid + '_' + request.resource.data.targetUid)).data.memberIds;
+      allow create: if request.auth != null
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.targetUid != request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.fromName is string
+        && exists(/databases/$(database)/documents/familyLinks/$(request.resource.data.targetUid + '_' + request.auth.uid))
+        && get(/databases/$(database)/documents/familyLinks/$(request.resource.data.targetUid + '_' + request.auth.uid)).data.status == 'accepted'
+        && request.auth.uid in get(/databases/$(database)/documents/familyLinks/$(request.resource.data.targetUid + '_' + request.auth.uid)).data.memberIds
+        && request.resource.data.targetUid in get(/databases/$(database)/documents/familyLinks/$(request.resource.data.targetUid + '_' + request.auth.uid)).data.memberIds;
+      allow read: if request.auth != null && request.auth.uid == resource.data.targetUid;
+      allow read: if request.auth != null && request.auth.uid == resource.data.fromUid;
       allow update: if request.auth != null
         && request.auth.uid == resource.data.targetUid
         && resource.data.status == 'pending'
