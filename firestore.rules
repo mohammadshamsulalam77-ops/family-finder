@@ -1,49 +1,20 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() {
-      return request.auth != null;
-    }
-
-    function linkData(firstUid, secondUid) {
-      return get(/databases/$(database)/documents/familyLinks/$(firstUid + '_' + secondUid)).data;
-    }
-
-    function linked(firstUid, secondUid) {
-      return signedIn() && (
-        (
-          exists(/databases/$(database)/documents/familyLinks/$(firstUid + '_' + secondUid)) &&
-          linkData(firstUid, secondUid).status == 'accepted' &&
-          firstUid in linkData(firstUid, secondUid).memberIds &&
-          secondUid in linkData(firstUid, secondUid).memberIds
-        ) ||
-        (
-          exists(/databases/$(database)/documents/familyLinks/$(secondUid + '_' + firstUid)) &&
-          linkData(secondUid, firstUid).status == 'accepted' &&
-          firstUid in linkData(secondUid, firstUid).memberIds &&
-          secondUid in linkData(secondUid, firstUid).memberIds
-        )
-      );
-    }
-
-    function participant(link) {
-      return signedIn() && (
-        request.auth.uid == link.requestedBy ||
-        request.auth.uid == link.addresseeUid
-      );
-    }
-
     match /users/{uid} {
-      allow read: if signedIn();
-      allow create, update: if signedIn() && request.auth.uid == uid
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.uid == uid
         && request.resource.data.email == request.auth.token.email;
-      allow delete: if signedIn() && request.auth.uid == uid;
+      allow delete: if request.auth != null && request.auth.uid == uid;
     }
 
     match /familyLinks/{linkId} {
-      allow read: if participant(resource.data);
-      allow create: if signedIn()
+      allow read: if request.auth != null && (
+        request.auth.uid == resource.data.requestedBy ||
+        request.auth.uid == resource.data.addresseeUid
+      );
+      allow create: if request.auth != null
         && request.resource.data.requestedBy == request.auth.uid
         && request.resource.data.addresseeUid != request.auth.uid
         && request.resource.data.status == 'pending'
@@ -57,8 +28,10 @@ service cloud.firestore {
         && linkId == request.auth.uid + '_' + request.resource.data.addresseeUid
         && !exists(/databases/$(database)/documents/familyLinks/$(request.resource.data.addresseeUid + '_' + request.auth.uid))
         && get(/databases/$(database)/documents/users/$(request.resource.data.addresseeUid)).data.email == request.resource.data.addresseeEmail;
-      allow update: if participant(resource.data)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+      allow update: if request.auth != null && (
+        request.auth.uid == resource.data.requestedBy ||
+        request.auth.uid == resource.data.addresseeUid
+      ) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
         && (
           (
             resource.data.status == 'pending' &&
@@ -75,38 +48,68 @@ service cloud.firestore {
             request.resource.data.status == 'pending'
           )
         );
-      allow delete: if participant(resource.data);
+      allow delete: if request.auth != null && (
+        request.auth.uid == resource.data.requestedBy ||
+        request.auth.uid == resource.data.addresseeUid
+      );
     }
 
     match /locations/{uid} {
-      allow read: if signedIn() && (request.auth.uid == uid || linked(request.auth.uid, uid));
-      allow create, update: if signedIn() && request.auth.uid == uid
+      allow read: if request.auth != null && (
+        request.auth.uid == uid ||
+        (
+          exists(/databases/$(database)/documents/familyLinks/$(request.auth.uid + '_' + uid)) &&
+          get(/databases/$(database)/documents/familyLinks/$(request.auth.uid + '_' + uid)).data.status == 'accepted' &&
+          request.auth.uid in get(/databases/$(database)/documents/familyLinks/$(request.auth.uid + '_' + uid)).data.memberIds &&
+          uid in get(/databases/$(database)/documents/familyLinks/$(request.auth.uid + '_' + uid)).data.memberIds
+        ) ||
+        (
+          exists(/databases/$(database)/documents/familyLinks/$(uid + '_' + request.auth.uid)) &&
+          get(/databases/$(database)/documents/familyLinks/$(uid + '_' + request.auth.uid)).data.status == 'accepted' &&
+          request.auth.uid in get(/databases/$(database)/documents/familyLinks/$(uid + '_' + request.auth.uid)).data.memberIds &&
+          uid in get(/databases/$(database)/documents/familyLinks/$(uid + '_' + request.auth.uid)).data.memberIds
+        )
+      );
+      allow create, update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.uid == uid
         && request.resource.data.sharingEnabled is bool
         && request.resource.data.latitude is number
         && request.resource.data.longitude is number;
-      allow delete: if signedIn() && request.auth.uid == uid;
+      allow delete: if request.auth != null && request.auth.uid == uid;
     }
 
     match /fcmTokens/{uid} {
-      allow read, delete: if signedIn() && request.auth.uid == uid;
-      allow create, update: if signedIn() && request.auth.uid == uid
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.uid == uid
         && request.resource.data.token is string;
     }
 
     match /ringRequests/{requestId} {
-      allow create: if signedIn()
+      allow create: if request.auth != null
         && request.resource.data.fromUid == request.auth.uid
         && request.resource.data.targetUid != request.auth.uid
         && request.resource.data.status == 'pending'
         && request.resource.data.fromName is string
-        && linked(request.auth.uid, request.resource.data.targetUid);
-      allow read: if signedIn() && (
+        && (
+          (
+            exists(/databases/$(database)/documents/familyLinks/$(request.auth.uid + '_' + request.resource.data.targetUid)) &&
+            get(/databases/$(database)/documents/familyLinks/$(request.auth.uid + '_' + request.resource.data.targetUid)).data.status == 'accepted' &&
+            request.auth.uid in get(/databases/$(database)/documents/familyLinks/$(request.auth.uid + '_' + request.resource.data.targetUid)).data.memberIds &&
+            request.resource.data.targetUid in get(/databases/$(database)/documents/familyLinks/$(request.auth.uid + '_' + request.resource.data.targetUid)).data.memberIds
+          ) ||
+          (
+            exists(/databases/$(database)/documents/familyLinks/$(request.resource.data.targetUid + '_' + request.auth.uid)) &&
+            get(/databases/$(database)/documents/familyLinks/$(request.resource.data.targetUid + '_' + request.auth.uid)).data.status == 'accepted' &&
+            request.auth.uid in get(/databases/$(database)/documents/familyLinks/$(request.resource.data.targetUid + '_' + request.auth.uid)).data.memberIds &&
+            request.resource.data.targetUid in get(/databases/$(database)/documents/familyLinks/$(request.resource.data.targetUid + '_' + request.auth.uid)).data.memberIds
+          )
+        );
+      allow read: if request.auth != null && (
         request.auth.uid == resource.data.targetUid ||
         request.auth.uid == resource.data.fromUid
       );
-      allow update: if signedIn()
+      allow update: if request.auth != null
         && request.auth.uid == resource.data.targetUid
         && resource.data.status == 'pending'
         && request.resource.data.status == 'seen'
