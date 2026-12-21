@@ -35,6 +35,11 @@
             android:exported="false"
             android:theme="@style/Theme.FamilyFinder.Auth" />
 
+        <activity
+            android:name=".CrashActivity"
+            android:exported="false"
+            android:theme="@style/Theme.FamilyFinder.Auth" />
+
         <service
             android:name=".location.LocationForegroundService"
             android:enabled="true"

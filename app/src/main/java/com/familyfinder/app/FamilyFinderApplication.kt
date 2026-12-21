@@ -1,6 +1,8 @@
 package com.familyfinder.app
 
 import android.app.Application
+import android.content.Intent
+import android.util.Log
 import com.familyfinder.app.notify.NotificationHelper
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
@@ -8,6 +10,7 @@ import com.google.firebase.FirebaseOptions
 class FamilyFinderApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        if (BuildConfig.DIAGNOSTIC) installCrashHandler()
         NotificationHelper.createChannels(this)
         if (!isFirebaseConfigured() || FirebaseApp.getApps(this).isNotEmpty()) return
 
@@ -22,6 +25,22 @@ class FamilyFinderApplication : Application() {
             optionsBuilder.setGcmSenderId(BuildConfig.FIREBASE_MESSAGING_SENDER_ID)
         }
         FirebaseApp.initializeApp(this, optionsBuilder.build())
+    }
+
+    private fun installCrashHandler() {
+        val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            Log.e("FamilyFinder", "Uncaught exception", throwable)
+            try {
+                val intent = Intent(this, CrashActivity::class.java).apply {
+                    putExtra(CrashActivity.EXTRA_ERROR, Log.getStackTraceString(throwable))
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                }
+                startActivity(intent)
+            } catch (_: Exception) {
+                defaultHandler?.uncaughtException(thread, throwable)
+            }
+        }
     }
 
     companion object {

@@ -38,8 +38,8 @@ android {
         applicationId = "com.familyfinder.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 14
-        versionName = "1.13"
+        versionCode = 15
+        versionName = "1.13-diagnostic"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "FIREBASE_API_KEY", buildConfigValue(firebaseApiKey))
         buildConfigField("String", "FIREBASE_APP_ID", buildConfigValue(firebaseAppId))
@@ -47,6 +47,7 @@ android {
         buildConfigField("String", "FIREBASE_AUTH_DOMAIN", buildConfigValue(firebaseAuthDomain))
         buildConfigField("String", "FIREBASE_STORAGE_BUCKET", buildConfigValue(firebaseStorageBucket))
         buildConfigField("String", "FIREBASE_MESSAGING_SENDER_ID", buildConfigValue(firebaseMessagingSenderId))
+        buildConfigField("Boolean", "DIAGNOSTIC", "true")
     }
 
     buildTypes {

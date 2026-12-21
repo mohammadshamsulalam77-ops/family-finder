@@ -17,6 +17,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.familyfinder.app.BuildConfig
+import com.familyfinder.app.CrashActivity
 import com.familyfinder.app.FamilyFinderApplication
 import com.familyfinder.app.R
 import com.familyfinder.app.auth.AuthActivity
@@ -66,7 +68,16 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!FamilyFinderApplication.isFirebaseConfigured()) {
-            Toast.makeText(this, "Firebase is not configured", Toast.LENGTH_LONG).show()
+            if (BuildConfig.DIAGNOSTIC) {
+                startActivity(
+                    Intent(this, CrashActivity::class.java).putExtra(
+                        CrashActivity.EXTRA_ERROR,
+                        "Firebase is not configured. Authentication is unavailable."
+                    )
+                )
+            } else {
+                Toast.makeText(this, "Firebase is not configured", Toast.LENGTH_LONG).show()
+            }
             finish()
             return
         }
