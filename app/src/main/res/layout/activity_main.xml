@@ -76,6 +76,7 @@
 
                 <Button
                     android:id="@+id/buttonTabHome"
+                    style="@style/NavButton"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
@@ -86,6 +87,7 @@
 
                 <Button
                     android:id="@+id/buttonTabFamily"
+                    style="@style/NavButton"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
@@ -97,6 +99,7 @@
 
                 <Button
                     android:id="@+id/buttonTabSafety"
+                    style="@style/NavButton"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
@@ -108,6 +111,7 @@
 
                 <Button
                     android:id="@+id/buttonTabHistory"
+                    style="@style/NavButton"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
@@ -478,6 +482,7 @@
 
         <Button
             android:id="@+id/buttonNavHome"
+            style="@style/NavButton"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -488,6 +493,7 @@
 
         <Button
             android:id="@+id/buttonNavMap"
+            style="@style/NavButton"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -498,6 +504,7 @@
 
         <Button
             android:id="@+id/buttonNavFamily"
+            style="@style/NavButton"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -508,6 +515,7 @@
 
         <Button
             android:id="@+id/buttonNavHistory"
+            style="@style/NavButton"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -518,6 +526,7 @@
 
         <Button
             android:id="@+id/buttonNavSafety"
+            style="@style/NavButton"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"

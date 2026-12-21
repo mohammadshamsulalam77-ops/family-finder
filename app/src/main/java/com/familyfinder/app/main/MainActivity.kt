@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.location.Location
 import android.net.Uri
 import android.os.Build
@@ -201,6 +202,9 @@ class MainActivity : AppCompatActivity() {
         )
         button.setTextColor(
             ContextCompat.getColor(this, if (selected) R.color.background else R.color.white)
+        )
+        button.backgroundTintList = ColorStateList.valueOf(
+            ContextCompat.getColor(this, if (selected) R.color.gold else R.color.navy_card)
         )
     }
 
