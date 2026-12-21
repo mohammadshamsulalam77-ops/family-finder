@@ -21,7 +21,7 @@
     <string name="remove">Remove</string>
     <string name="accept">Accept</string>
     <string name="decline">Decline</string>
-    <string name="open_maps">Open in Maps</string>
+    <string name="open_maps">Live Location</string>
     <string name="location_channel_name">Location sharing</string>
     <string name="ring_channel_name">Ring alerts</string>
     <string name="invitation_channel_name">Family invitations</string>

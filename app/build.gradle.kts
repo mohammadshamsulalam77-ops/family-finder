@@ -38,8 +38,8 @@ android {
         applicationId = "com.familyfinder.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 13
-        versionName = "1.12"
+        versionCode = 14
+        versionName = "1.13"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "FIREBASE_API_KEY", buildConfigValue(firebaseApiKey))
         buildConfigField("String", "FIREBASE_APP_ID", buildConfigValue(firebaseAppId))

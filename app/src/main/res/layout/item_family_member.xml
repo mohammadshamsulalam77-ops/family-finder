@@ -1,14 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="8dp">
+    android:layout_marginBottom="8dp"
+    app:cardBackgroundColor="@color/navy_card"
+    app:cardCornerRadius="16dp"
+    app:strokeColor="@color/gold"
+    app:strokeWidth="1dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:padding="12dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -26,7 +31,7 @@
                     android:layout_height="match_parent"
                     android:background="@drawable/avatar_background"
                     android:gravity="center"
-                    android:textColor="@color/white"
+                    android:textColor="@color/background"
                     android:textSize="20sp"
                     android:textStyle="bold" />
 
@@ -49,7 +54,7 @@
                     android:id="@+id/textName"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/nexora_deep_blue"
+                    android:textColor="@color/white"
                     android:textSize="18sp"
                     android:textStyle="bold" />
 
@@ -64,8 +69,8 @@
                     android:id="@+id/textStatus"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:textColor="@color/text_secondary" />
+                    android:layout_marginTop="4dp"
+                    android:textColor="@color/online_green" />
             </LinearLayout>
         </LinearLayout>
 
@@ -73,8 +78,8 @@
             android:id="@+id/textLocation"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textColor="@color/text_primary" />
+            android:layout_marginTop="8dp"
+            android:textColor="@color/text_secondary" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -87,7 +92,10 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="@string/open_maps" />
+                android:background="@drawable/button_gold"
+                android:text="@string/open_maps"
+                android:textAllCaps="false"
+                android:textColor="@color/background" />
 
             <Button
                 android:id="@+id/buttonRing"
@@ -95,7 +103,10 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="@string/ring" />
+                android:background="@drawable/button_navy_outline"
+                android:text="@string/ring"
+                android:textAllCaps="false"
+                android:textColor="@color/gold" />
         </LinearLayout>
 
         <Button
@@ -104,6 +115,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/remove"
-            android:textColor="#B00020" />
+            android:textAllCaps="false"
+            android:textColor="@color/danger_red" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

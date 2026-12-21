@@ -47,6 +47,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var textEmptyFamily: TextView
     private lateinit var familyAdapter: FamilyMemberAdapter
     private lateinit var invitationAdapter: InvitationAdapter
+    private lateinit var mapPreview: MapPreviewView
+    private lateinit var textRecentActivity: TextView
 
     private var outgoingLinks = mutableMapOf<String, FamilyLink>()
     private var incomingLinks = mutableMapOf<String, FamilyLink>()
@@ -74,6 +76,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         bindViews()
         setupLists()
+        setupNavigation()
 
         buttonAddMember.setOnClickListener { addFamilyMember() }
         findViewById<Button>(R.id.buttonLogout).setOnClickListener {
@@ -107,6 +110,8 @@ class MainActivity : AppCompatActivity() {
         progress = findViewById(R.id.progressMain)
         labelInvitations = findViewById(R.id.labelInvitations)
         textEmptyFamily = findViewById(R.id.textEmptyFamily)
+        mapPreview = findViewById(R.id.mapPreview)
+        textRecentActivity = findViewById(R.id.textRecentActivity)
     }
 
     private fun setupLists() {
@@ -125,6 +130,90 @@ class MainActivity : AppCompatActivity() {
         )
         familyRecycler.adapter = familyAdapter
         invitationRecycler.adapter = invitationAdapter
+        findViewById<RecyclerView>(R.id.recyclerFamilyHome).apply {
+            layoutManager = LinearLayoutManager(this@MainActivity)
+            adapter = familyAdapter
+        }
+    }
+
+    private fun setupNavigation() {
+        findViewById<Button>(R.id.buttonTabHome).setOnClickListener { setSection("home") }
+        findViewById<Button>(R.id.buttonTabFamily).setOnClickListener { setSection("family") }
+        findViewById<Button>(R.id.buttonTabSafety).setOnClickListener { setSection("safety") }
+        findViewById<Button>(R.id.buttonNavHome).setOnClickListener { setSection("home") }
+        findViewById<Button>(R.id.buttonNavMap).setOnClickListener { setSection("home") }
+        findViewById<Button>(R.id.buttonNavFamily).setOnClickListener { setSection("family") }
+        findViewById<Button>(R.id.buttonNavSafety).setOnClickListener { setSection("safety") }
+        findViewById<Button>(R.id.buttonSos).setOnClickListener { sendSosAlert() }
+        findViewById<Button>(R.id.buttonSendAlert).setOnClickListener { sendSosAlert() }
+        findViewById<Button>(R.id.buttonShareLocation).setOnClickListener {
+            if (switchSharing.isChecked) {
+                Toast.makeText(this, "Location sharing is already active", Toast.LENGTH_SHORT).show()
+            } else {
+                requestLocationAccess()
+            }
+        }
+        findViewById<Button>(R.id.buttonCallFamily).setOnClickListener {
+            try {
+                startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:")))
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(this, "No dialer available", Toast.LENGTH_SHORT).show()
+            }
+        }
+        setSection("home")
+    }
+
+    private fun setSection(section: String) {
+        val home = section == "home"
+        val family = section == "family"
+        val safety = section == "safety"
+        findViewById<View>(R.id.sectionHome).visibility = if (home) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.sectionFamily).visibility = if (family) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.sectionSafety).visibility = if (safety) View.VISIBLE else View.GONE
+        styleTab(findViewById(R.id.buttonTabHome), home)
+        styleTab(findViewById(R.id.buttonTabFamily), family)
+        styleTab(findViewById(R.id.buttonTabSafety), safety)
+        styleTab(findViewById(R.id.buttonNavHome), home)
+        styleTab(findViewById(R.id.buttonNavMap), home)
+        styleTab(findViewById(R.id.buttonNavFamily), family)
+        styleTab(findViewById(R.id.buttonNavSafety), safety)
+    }
+
+    private fun styleTab(button: Button, selected: Boolean) {
+        button.setBackgroundResource(
+            if (selected) R.drawable.button_gold else R.drawable.button_navy_outline
+        )
+        button.setTextColor(
+            ContextCompat.getColor(this, if (selected) R.color.background else R.color.white)
+        )
+    }
+
+    private fun sendSosAlert() {
+        val acceptedMembers = familyMembers.filter { it.status == "accepted" }
+        if (acceptedMembers.isEmpty()) {
+            Toast.makeText(this, "No accepted family members to alert", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val currentUser = auth.currentUser ?: return
+        val batch = db.batch()
+        acceptedMembers.forEach { member ->
+            val reference = db.collection("ringRequests").document()
+            batch.set(
+                reference,
+                hashMapOf<String, Any>(
+                    "targetUid" to member.uid,
+                    "fromUid" to currentUser.uid,
+                    "fromName" to (currentUser.displayName ?: currentUser.email ?: "Family member"),
+                    "status" to "pending",
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            )
+        }
+        batch.commit()
+            .addOnSuccessListener {
+                Toast.makeText(this, "SOS sent to ${acceptedMembers.size} family members", Toast.LENGTH_LONG).show()
+            }
+            .addOnFailureListener { showError(it) }
     }
 
     override fun onStart() {
@@ -246,6 +335,12 @@ class MainActivity : AppCompatActivity() {
         syncLocationListeners()
         familyAdapter.submitList(familyMembers.toList())
         invitationAdapter.submitList(invitations.toList())
+        updateMapPreview()
+        textRecentActivity.text = if (familyMembers.isEmpty() && invitations.isEmpty()) {
+            "No recent activity yet"
+        } else {
+            "${familyMembers.size} family members • ${invitations.size} pending invitations"
+        }
         labelInvitations.visibility = if (invitations.isEmpty()) View.GONE else View.VISIBLE
         textEmptyFamily.visibility = if (familyMembers.isEmpty()) View.VISIBLE else View.GONE
     }
@@ -260,6 +355,12 @@ class MainActivity : AppCompatActivity() {
             name = name.ifBlank { email },
             email = email,
             status = link.status
+        )
+    }
+
+    private fun updateMapPreview() {
+        mapPreview.setMembers(
+            familyMembers.filter { it.status == "accepted" && it.location?.sharingEnabled == true }
         )
     }
 
@@ -280,6 +381,7 @@ class MainActivity : AppCompatActivity() {
                     if (!profileEmail.isNullOrBlank() && member.email.isBlank()) member.email = profileEmail
                     member.photoData = snapshot?.getString("photoData")
                     familyAdapter.submitList(familyMembers.toList())
+                    updateMapPreview()
                 }
             profileListeners[uid] = registration
         }
@@ -301,6 +403,7 @@ class MainActivity : AppCompatActivity() {
                     val member = familyMembers.firstOrNull { it.uid == uid } ?: return@addSnapshotListener
                     member.location = snapshot?.toLocationInfo()
                     familyAdapter.submitList(familyMembers.toList())
+                    updateMapPreview()
                 }
             locationListeners[uid] = registration
         }
