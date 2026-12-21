@@ -41,7 +41,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:background="@drawable/button_gold"
+                android:background="@drawable/button_gold_3d"
                 android:text="@string/accept"
                 android:textAllCaps="false"
                 android:textColor="@color/background" />
@@ -52,7 +52,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:background="@drawable/button_navy_outline"
+                android:background="@drawable/button_navy_3d"
                 android:text="@string/decline"
                 android:textAllCaps="false"
                 android:textColor="@color/gold" />

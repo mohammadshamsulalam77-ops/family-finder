@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.location.Location
+import android.os.BatteryManager
 import android.os.Build
 import android.os.IBinder
 import android.os.Looper
@@ -98,6 +99,8 @@ class LocationForegroundService : Service() {
 
     private fun uploadLocation(location: Location) {
         val user = FirebaseAuth.getInstance().currentUser ?: return
+        val batteryManager = getSystemService(BatteryManager::class.java)
+        val batteryLevel = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
         val data = hashMapOf<String, Any>(
             "uid" to user.uid,
             "email" to (user.email ?: ""),
@@ -108,7 +111,9 @@ class LocationForegroundService : Service() {
             "timestamp" to FieldValue.serverTimestamp(),
             "sharingEnabled" to true
         )
+        if (batteryLevel >= 0) data["batteryLevel"] = batteryLevel
         db.collection("locations").document(user.uid).set(data)
+        LocationHistory.add(this, location)
     }
 
     private fun stopSharing() {

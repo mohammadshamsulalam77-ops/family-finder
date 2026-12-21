@@ -15,6 +15,7 @@ import java.text.DateFormat
 class FamilyMemberAdapter(
     private val onMaps: (FamilyMember) -> Unit,
     private val onRing: (FamilyMember) -> Unit,
+    private val onCall: (FamilyMember) -> Unit,
     private val onRemove: (FamilyMember) -> Unit
 ) : RecyclerView.Adapter<FamilyMemberAdapter.ViewHolder>() {
     private var items: List<FamilyMember> = emptyList()
@@ -45,6 +46,7 @@ class FamilyMemberAdapter(
         private val textLocation = itemView.findViewById<TextView>(R.id.textLocation)
         private val buttonMaps = itemView.findViewById<Button>(R.id.buttonMaps)
         private val buttonRing = itemView.findViewById<Button>(R.id.buttonRing)
+        private val buttonCall = itemView.findViewById<Button>(R.id.buttonCall)
         private val buttonRemove = itemView.findViewById<Button>(R.id.buttonRemove)
 
         fun bind(member: FamilyMember) {
@@ -71,10 +73,11 @@ class FamilyMemberAdapter(
                 val updated = location.updatedAt?.let {
                     DateFormat.getDateTimeInstance().format(it)
                 } ?: "Updating..."
+                val battery = location.batteryLevel?.let { "\nBattery: $it%" } ?: ""
                 textLocation.text = "Latitude: ${location.latitude}\n" +
                     "Longitude: ${location.longitude}\n" +
                     "Accuracy: ${location.accuracy} m\n" +
-                    "Updated: $updated"
+                    "Updated: $updated$battery"
             } else {
                 textLocation.text = "Location sharing is off or unavailable"
             }
@@ -83,6 +86,7 @@ class FamilyMemberAdapter(
             buttonRing.isEnabled = member.status == "accepted"
             buttonMaps.setOnClickListener { onMaps(member) }
             buttonRing.setOnClickListener { onRing(member) }
+            buttonCall.setOnClickListener { onCall(member) }
             buttonRemove.setOnClickListener { onRemove(member) }
         }
     }

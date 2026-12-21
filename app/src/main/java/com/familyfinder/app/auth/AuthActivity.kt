@@ -30,6 +30,8 @@ class AuthActivity : AppCompatActivity() {
     private lateinit var editName: TextInputEditText
     private lateinit var editEmail: TextInputEditText
     private lateinit var editPassword: TextInputEditText
+    private lateinit var phoneInputLayout: TextInputLayout
+    private lateinit var editPhone: TextInputEditText
     private lateinit var authModeToggle: MaterialButtonToggleGroup
     private lateinit var buttonSignIn: MaterialButton
     private lateinit var buttonCreateAccount: MaterialButton
@@ -106,6 +108,8 @@ class AuthActivity : AppCompatActivity() {
         editName = findViewById(R.id.editName)
         editEmail = findViewById(R.id.editEmail)
         editPassword = findViewById(R.id.editPassword)
+        phoneInputLayout = findViewById(R.id.phoneInputLayout)
+        editPhone = findViewById(R.id.editPhone)
         authModeToggle = findViewById(R.id.authModeToggle)
         buttonSignIn = findViewById(R.id.buttonSignIn)
         buttonCreateAccount = findViewById(R.id.buttonCreateAccount)
@@ -118,6 +122,7 @@ class AuthActivity : AppCompatActivity() {
 
     private fun updateAuthMode() {
         nameInputLayout.visibility = if (signUpMode) View.VISIBLE else View.GONE
+        phoneInputLayout.visibility = if (signUpMode) View.VISIBLE else View.GONE
         buttonChoosePhoto.visibility = if (signUpMode) View.VISIBLE else View.GONE
         photoPreview.visibility = if (signUpMode && photoData != null) View.VISIBLE else View.GONE
         buttonAuthSubmit.text = if (signUpMode) {
@@ -169,6 +174,9 @@ class AuthActivity : AppCompatActivity() {
                         "createdAt" to FieldValue.serverTimestamp()
                     )
                     photoData?.let { data["photoData"] = it }
+                    editPhone.text?.toString()?.trim()?.takeIf { it.isNotBlank() }?.let {
+                        data["phoneNumber"] = it
+                    }
                     db.collection("users").document(user.uid).set(data)
                         .addOnCompleteListener { openMain() }
                 }

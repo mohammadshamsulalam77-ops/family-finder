@@ -79,7 +79,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:background="@drawable/button_gold"
+                    android:background="@drawable/button_gold_3d"
                     android:text="Home"
                     android:textAllCaps="false"
                     android:textColor="@color/background" />
@@ -90,7 +90,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:layout_weight="1"
-                    android:background="@drawable/button_navy_outline"
+                    android:background="@drawable/button_navy_3d"
                     android:text="Family"
                     android:textAllCaps="false"
                     android:textColor="@color/white" />
@@ -101,8 +101,19 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:layout_weight="1"
-                    android:background="@drawable/button_navy_outline"
+                    android:background="@drawable/button_navy_3d"
                     android:text="Safety"
+                    android:textAllCaps="false"
+                    android:textColor="@color/white" />
+
+                <Button
+                    android:id="@+id/buttonTabHistory"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/button_navy_3d"
+                    android:text="History"
                     android:textAllCaps="false"
                     android:textColor="@color/white" />
             </LinearLayout>
@@ -220,7 +231,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
-                        android:background="@drawable/button_gold"
+                        android:background="@drawable/button_gold_3d"
                         android:text="Add Member"
                         android:textAllCaps="false"
                         android:textColor="@color/background" />
@@ -291,13 +302,15 @@
 
                     <Button
                         android:id="@+id/buttonSos"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
+                        android:layout_width="120dp"
+                        android:layout_height="120dp"
+                        android:layout_gravity="center_horizontal"
                         android:layout_marginTop="12dp"
-                        android:background="@drawable/button_gold"
+                        android:background="@drawable/sos_circle_3d"
                         android:text="SOS"
                         android:textAllCaps="false"
-                        android:textColor="@color/background"
+                        android:textColor="@color/white"
+                        android:textSize="20sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
@@ -312,7 +325,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:background="@drawable/button_navy_outline"
+                        android:background="@drawable/button_navy_3d"
                         android:text="Send Alert"
                         android:textAllCaps="false"
                         android:textColor="@color/white" />
@@ -323,7 +336,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
                         android:layout_weight="1"
-                        android:background="@drawable/button_navy_outline"
+                        android:background="@drawable/button_navy_3d"
                         android:text="Share Location"
                         android:textAllCaps="false"
                         android:textColor="@color/white" />
@@ -334,7 +347,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
                         android:layout_weight="1"
-                        android:background="@drawable/button_navy_outline"
+                        android:background="@drawable/button_navy_3d"
                         android:text="Call Family"
                         android:textAllCaps="false"
                         android:textColor="@color/white" />
@@ -357,11 +370,22 @@
                         android:textStyle="bold" />
 
                     <TextView
+                        android:id="@+id/textSafeZoneStatus"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Use the switches in Home to share or pause your location."
+                        android:text="Set your current location as a safe zone."
                         android:textColor="@color/text_secondary" />
+
+                    <Button
+                        android:id="@+id/buttonSetSafeZone"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/button_gold_3d"
+                        android:text="Set Current Location as Safe Zone"
+                        android:textAllCaps="false"
+                        android:textColor="@color/background" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -393,10 +417,46 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:background="@drawable/button_navy_outline"
+                    android:background="@drawable/button_navy_3d"
                     android:text="@string/logout"
                     android:textAllCaps="false"
                     android:textColor="@color/white" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/sectionHistory"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="My Location History"
+                    android:textColor="@color/white"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/textHistory"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/card_navy"
+                    android:padding="16dp"
+                    android:textColor="@color/text_secondary" />
+
+                <Button
+                    android:id="@+id/buttonClearHistory"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/button_navy_3d"
+                    android:text="Clear History"
+                    android:textAllCaps="false"
+                    android:textColor="@color/gold" />
             </LinearLayout>
 
             <ProgressBar
@@ -421,7 +481,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:background="@drawable/button_gold"
+            android:background="@drawable/button_gold_3d"
             android:text="Home"
             android:textAllCaps="false"
             android:textColor="@color/background" />
@@ -431,7 +491,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:background="@drawable/button_navy_outline"
+            android:background="@drawable/button_navy_3d"
             android:text="Map"
             android:textAllCaps="false"
             android:textColor="@color/white" />
@@ -441,8 +501,18 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:background="@drawable/button_navy_outline"
+            android:background="@drawable/button_navy_3d"
             android:text="Family"
+            android:textAllCaps="false"
+            android:textColor="@color/white" />
+
+        <Button
+            android:id="@+id/buttonNavHistory"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@drawable/button_navy_3d"
+            android:text="History"
             android:textAllCaps="false"
             android:textColor="@color/white" />
 
@@ -451,7 +521,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:background="@drawable/button_navy_outline"
+            android:background="@drawable/button_navy_3d"
             android:text="Safety"
             android:textAllCaps="false"
             android:textColor="@color/white" />

@@ -18,7 +18,8 @@ data class LocationInfo(
     val longitude: Double,
     val accuracy: Float,
     val updatedAt: Date?,
-    val sharingEnabled: Boolean
+    val sharingEnabled: Boolean,
+    val batteryLevel: Int? = null
 )
 
 data class FamilyMember(
@@ -28,7 +29,8 @@ data class FamilyMember(
     var email: String,
     val status: String,
     var location: LocationInfo? = null,
-    var photoData: String? = null
+    var photoData: String? = null,
+    var phoneNumber: String? = null
 )
 
 data class Invitation(

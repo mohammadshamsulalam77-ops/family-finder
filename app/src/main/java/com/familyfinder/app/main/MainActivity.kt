@@ -1,9 +1,11 @@
 package com.familyfinder.app.main
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.Location
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -21,12 +23,14 @@ import com.familyfinder.app.FamilyFinderApplication
 import com.familyfinder.app.R
 import com.familyfinder.app.auth.AuthActivity
 import com.familyfinder.app.location.LocationForegroundService
+import com.familyfinder.app.location.LocationHistory
 import com.familyfinder.app.location.LocationSettings
 import com.familyfinder.app.notify.FcmTokenManager
 import com.familyfinder.app.notify.NotificationHelper
 import com.familyfinder.app.util.FamilyLinkUtils
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.google.android.material.textfield.TextInputEditText
+import com.google.android.gms.location.LocationServices
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.DocumentSnapshot
@@ -34,6 +38,8 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
+import java.text.DateFormat
+import java.util.Date
 
 class MainActivity : AppCompatActivity() {
     private lateinit var auth: FirebaseAuth
@@ -49,6 +55,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var invitationAdapter: InvitationAdapter
     private lateinit var mapPreview: MapPreviewView
     private lateinit var textRecentActivity: TextView
+    private lateinit var textHistory: TextView
+    private lateinit var textSafeZoneStatus: TextView
 
     private var outgoingLinks = mutableMapOf<String, FamilyLink>()
     private var incomingLinks = mutableMapOf<String, FamilyLink>()
@@ -112,6 +120,8 @@ class MainActivity : AppCompatActivity() {
         textEmptyFamily = findViewById(R.id.textEmptyFamily)
         mapPreview = findViewById(R.id.mapPreview)
         textRecentActivity = findViewById(R.id.textRecentActivity)
+        textHistory = findViewById(R.id.textHistory)
+        textSafeZoneStatus = findViewById(R.id.textSafeZoneStatus)
     }
 
     private fun setupLists() {
@@ -122,6 +132,7 @@ class MainActivity : AppCompatActivity() {
         familyAdapter = FamilyMemberAdapter(
             onMaps = ::openMaps,
             onRing = ::sendRing,
+            onCall = ::callMember,
             onRemove = ::confirmRemove
         )
         invitationAdapter = InvitationAdapter(
@@ -140,9 +151,11 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.buttonTabHome).setOnClickListener { setSection("home") }
         findViewById<Button>(R.id.buttonTabFamily).setOnClickListener { setSection("family") }
         findViewById<Button>(R.id.buttonTabSafety).setOnClickListener { setSection("safety") }
+        findViewById<Button>(R.id.buttonTabHistory).setOnClickListener { setSection("history") }
         findViewById<Button>(R.id.buttonNavHome).setOnClickListener { setSection("home") }
         findViewById<Button>(R.id.buttonNavMap).setOnClickListener { setSection("home") }
         findViewById<Button>(R.id.buttonNavFamily).setOnClickListener { setSection("family") }
+        findViewById<Button>(R.id.buttonNavHistory).setOnClickListener { setSection("history") }
         findViewById<Button>(R.id.buttonNavSafety).setOnClickListener { setSection("safety") }
         findViewById<Button>(R.id.buttonSos).setOnClickListener { sendSosAlert() }
         findViewById<Button>(R.id.buttonSendAlert).setOnClickListener { sendSosAlert() }
@@ -153,13 +166,12 @@ class MainActivity : AppCompatActivity() {
                 requestLocationAccess()
             }
         }
-        findViewById<Button>(R.id.buttonCallFamily).setOnClickListener {
-            try {
-                startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:")))
-            } catch (_: ActivityNotFoundException) {
-                Toast.makeText(this, "No dialer available", Toast.LENGTH_SHORT).show()
-            }
+        findViewById<Button>(R.id.buttonCallFamily).setOnClickListener { callFamily() }
+        findViewById<Button>(R.id.buttonClearHistory).setOnClickListener {
+            LocationHistory.clear(this)
+            updateHistory()
         }
+        findViewById<Button>(R.id.buttonSetSafeZone).setOnClickListener { setSafeZone() }
         setSection("home")
     }
 
@@ -167,21 +179,25 @@ class MainActivity : AppCompatActivity() {
         val home = section == "home"
         val family = section == "family"
         val safety = section == "safety"
+        val history = section == "history"
         findViewById<View>(R.id.sectionHome).visibility = if (home) View.VISIBLE else View.GONE
         findViewById<View>(R.id.sectionFamily).visibility = if (family) View.VISIBLE else View.GONE
         findViewById<View>(R.id.sectionSafety).visibility = if (safety) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.sectionHistory).visibility = if (history) View.VISIBLE else View.GONE
         styleTab(findViewById(R.id.buttonTabHome), home)
         styleTab(findViewById(R.id.buttonTabFamily), family)
         styleTab(findViewById(R.id.buttonTabSafety), safety)
+        styleTab(findViewById(R.id.buttonTabHistory), history)
         styleTab(findViewById(R.id.buttonNavHome), home)
         styleTab(findViewById(R.id.buttonNavMap), home)
         styleTab(findViewById(R.id.buttonNavFamily), family)
+        styleTab(findViewById(R.id.buttonNavHistory), history)
         styleTab(findViewById(R.id.buttonNavSafety), safety)
     }
 
     private fun styleTab(button: Button, selected: Boolean) {
         button.setBackgroundResource(
-            if (selected) R.drawable.button_gold else R.drawable.button_navy_outline
+            if (selected) R.drawable.button_gold_3d else R.drawable.button_navy_3d
         )
         button.setTextColor(
             ContextCompat.getColor(this, if (selected) R.color.background else R.color.white)
@@ -232,6 +248,8 @@ class MainActivity : AppCompatActivity() {
         updateHighAccuracySwitch()
         FcmTokenManager.uploadCurrentToken(this)
         requestNotificationPermission()
+        updateHistory()
+        loadSafeZone()
     }
 
     override fun onStop() {
@@ -364,6 +382,18 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    private fun updateHistory() {
+        val entries = LocationHistory.load(this)
+        textHistory.text = if (entries.isEmpty()) {
+            "No location history yet"
+        } else {
+            entries.take(10).joinToString("\n\n") { entry ->
+                val date = DateFormat.getDateTimeInstance().format(Date(entry.timestamp))
+                "$date\n${entry.latitude}, ${entry.longitude}"
+            }
+        }
+    }
+
     private fun syncLocationListeners() {
         val desiredProfileUids = familyMembers.map { it.uid }.toSet()
         profileListeners.keys.filter { it !in desiredProfileUids }.forEach { uid ->
@@ -380,6 +410,7 @@ class MainActivity : AppCompatActivity() {
                     val profileEmail = snapshot?.getString("email")
                     if (!profileEmail.isNullOrBlank() && member.email.isBlank()) member.email = profileEmail
                     member.photoData = snapshot?.getString("photoData")
+                    member.phoneNumber = snapshot?.getString("phoneNumber")
                     familyAdapter.submitList(familyMembers.toList())
                     updateMapPreview()
                 }
@@ -538,6 +569,84 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "Member removed", Toast.LENGTH_SHORT).show()
             }
             .addOnFailureListener { showError(it) }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun setSafeZone() {
+        if (!hasLocationPermission()) {
+            requestLocationAccess()
+            return
+        }
+        val user = auth.currentUser ?: return
+        val location = LocationServices.getFusedLocationProviderClient(this).getLastLocation()
+        location.addOnSuccessListener { current ->
+            if (current == null) {
+                Toast.makeText(this, "Current location is unavailable", Toast.LENGTH_SHORT).show()
+                return@addOnSuccessListener
+            }
+            val data = hashMapOf<String, Any>(
+                "safeZoneLatitude" to current.latitude,
+                "safeZoneLongitude" to current.longitude,
+                "safeZoneRadius" to 100.0,
+                "safeZoneUpdatedAt" to FieldValue.serverTimestamp()
+            )
+            db.collection("users").document(user.uid).update(data)
+                .addOnSuccessListener { loadSafeZone() }
+                .addOnFailureListener { showError(it) }
+        }.addOnFailureListener { showError(it) }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun loadSafeZone() {
+        val user = auth.currentUser ?: return
+        db.collection("users").document(user.uid).get().addOnSuccessListener { document ->
+            val latitude = document.getDouble("safeZoneLatitude") ?: return@addOnSuccessListener
+            val longitude = document.getDouble("safeZoneLongitude") ?: return@addOnSuccessListener
+            val radius = document.getDouble("safeZoneRadius") ?: 100.0
+            LocationServices.getFusedLocationProviderClient(this).getLastLocation()
+                .addOnSuccessListener { current ->
+                    val status = if (current == null) {
+                        "Safe zone saved"
+                    } else {
+                        val results = FloatArray(1)
+                        Location.distanceBetween(
+                            latitude,
+                            longitude,
+                            current.latitude,
+                            current.longitude,
+                            results
+                        )
+                        if (results[0] <= radius.toFloat()) {
+                            "Inside safe zone (${results[0].toInt()} m)"
+                        } else {
+                            "Outside safe zone (${results[0].toInt()} m)"
+                        }
+                    }
+                    textSafeZoneStatus.text = "$status\n$latitude, $longitude (${radius.toInt()} m)"
+                }
+        }
+    }
+
+    private fun callFamily() {
+        val member = familyMembers.firstOrNull { !it.phoneNumber.isNullOrBlank() }
+        if (member != null) {
+            callMember(member)
+        } else {
+            Toast.makeText(this, "No family phone number saved", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun callMember(member: FamilyMember) {
+        val phone = member.phoneNumber?.trim().orEmpty()
+        if (phone.isBlank()) {
+            Toast.makeText(this, "No phone number saved for ${member.name}", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, "No dialer available", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun openMaps(member: FamilyMember) {
@@ -796,7 +905,8 @@ class MainActivity : AppCompatActivity() {
             longitude = longitude,
             accuracy = (get("accuracy") as? Number)?.toFloat() ?: 0f,
             updatedAt = getDate("timestamp"),
-            sharingEnabled = getBoolean("sharingEnabled") ?: false
+            sharingEnabled = getBoolean("sharingEnabled") ?: false,
+            batteryLevel = (get("batteryLevel") as? Number)?.toInt()
         )
     }
 
