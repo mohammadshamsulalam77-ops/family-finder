@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Family Finder</string>
+    <string name="tagline">Stay Connected. Stay Safe.</string>
+    <string name="sign_in">Sign in</string>
+    <string name="create_account">Create account</string>
+    <string name="name">Name</string>
+    <string name="email">Email</string>
+    <string name="password">Password</string>
+    <string name="phone_optional">Phone (optional)</string>
+    <string name="add_photo">Add photo (optional)</string>
+    <string name="profile_photo">Profile photo</string>
+    <string name="add_family_member">Add family member</string>
+    <string name="share_location">Share my live location</string>
+    <string name="high_accuracy">High accuracy (uses more battery)</string>
+    <string name="high_accuracy_description">Off: Normal / battery-saving location</string>
+    <string name="family_members">Family members</string>
+    <string name="invitations">Invitations</string>
+    <string name="logout">Log out</string>
+    <string name="ring">Ring</string>
+    <string name="stop_ring">Stop ring</string>
+    <string name="remove">Remove</string>
+    <string name="accept">Accept</string>
+    <string name="decline">Decline</string>
+    <string name="open_maps">Live Location</string>
+    <string name="location_channel_name">Location sharing</string>
+    <string name="ring_channel_name">Ring alerts</string>
+    <string name="invitation_channel_name">Family invitations</string>
+    <string name="nexora_technologies">Nexora Technologies</string>
+</resources>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary">#0152AB</color>
+    <color name="primary_dark">#041226</color>
+    <color name="accent">#FFB627</color>
+    <color name="white">#FFFFFF</color>
+    <color name="background">#041226</color>
+    <color name="text_primary">#FFFFFF</color>
+    <color name="text_secondary">#B8C9DD</color>
+    <color name="google_red">#EA4335</color>
+    <color name="google_gold">#FBBC04</color>
+    <color name="nexora_deep_blue">#022B63</color>
+    <color name="navy_card">#0C2445</color>
+    <color name="navy_card_light">#071D38</color>
+    <color name="gold">#FFB627</color>
+    <color name="gold_dark">#D99A00</color>
+    <color name="online_green">#22C55E</color>
+    <color name="danger_red">#EF4444</color>
+    <color name="warning_orange">#F59E0B</color>
+    <color name="card_border">#244A75</color>
+</resources>
