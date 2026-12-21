@@ -3,6 +3,7 @@ package com.familyfinder.app
 import android.app.Application
 import android.content.Intent
 import android.util.Log
+import android.widget.Toast
 import com.familyfinder.app.notify.NotificationHelper
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
@@ -32,9 +33,14 @@ class FamilyFinderApplication : Application() {
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             Log.e("FamilyFinder", "Uncaught exception", throwable)
             try {
+                Toast.makeText(
+                    this,
+                    "Family Finder error: ${throwable.javaClass.simpleName}",
+                    Toast.LENGTH_LONG
+                ).show()
                 val intent = Intent(this, CrashActivity::class.java).apply {
                     putExtra(CrashActivity.EXTRA_ERROR, Log.getStackTraceString(throwable))
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 startActivity(intent)
             } catch (_: Exception) {
