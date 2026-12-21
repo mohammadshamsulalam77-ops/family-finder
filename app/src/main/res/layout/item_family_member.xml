@@ -115,7 +115,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:background="@drawable/button_navy_3d"
-            android:text="Call"
+            android:text="Details"
             android:textAllCaps="false"
             android:textColor="@color/gold" />
 

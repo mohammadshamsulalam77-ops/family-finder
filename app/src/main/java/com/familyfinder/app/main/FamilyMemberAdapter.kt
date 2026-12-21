@@ -15,7 +15,7 @@ import java.text.DateFormat
 class FamilyMemberAdapter(
     private val onMaps: (FamilyMember) -> Unit,
     private val onRing: (FamilyMember) -> Unit,
-    private val onCall: (FamilyMember) -> Unit,
+    private val onDetails: (FamilyMember) -> Unit,
     private val onRemove: (FamilyMember) -> Unit
 ) : RecyclerView.Adapter<FamilyMemberAdapter.ViewHolder>() {
     private var items: List<FamilyMember> = emptyList()
@@ -66,17 +66,20 @@ class FamilyMemberAdapter(
                 imagePhoto.visibility = View.GONE
             }
             textEmail.text = member.email
-            textStatus.text = if (member.status == "accepted") "Connected" else "Invitation pending"
-
             val location = member.location
+            textStatus.text = when {
+                member.status != "accepted" -> "Invitation pending"
+                location == null || !location.sharingEnabled -> "Location sharing off"
+                location.updatedAt == null -> "Location updating"
+                System.currentTimeMillis() - location.updatedAt.time > 15 * 60 * 1000 -> "Outdated location"
+                else -> "Location shared"
+            }
             if (location != null && location.sharingEnabled) {
                 val updated = location.updatedAt?.let {
                     DateFormat.getDateTimeInstance().format(it)
                 } ?: "Updating..."
                 val battery = location.batteryLevel?.let { "\nBattery: $it%" } ?: ""
-                textLocation.text = "Latitude: ${location.latitude}\n" +
-                    "Longitude: ${location.longitude}\n" +
-                    "Accuracy: ${location.accuracy} m\n" +
+                textLocation.text = "Accuracy: ${location.accuracy} m\n" +
                     "Updated: $updated$battery"
             } else {
                 textLocation.text = "Location sharing is off or unavailable"
@@ -86,7 +89,7 @@ class FamilyMemberAdapter(
             buttonRing.isEnabled = member.status == "accepted"
             buttonMaps.setOnClickListener { onMaps(member) }
             buttonRing.setOnClickListener { onRing(member) }
-            buttonCall.setOnClickListener { onCall(member) }
+            buttonCall.setOnClickListener { onDetails(member) }
             buttonRemove.setOnClickListener { onRemove(member) }
         }
     }

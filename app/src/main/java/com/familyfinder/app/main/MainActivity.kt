@@ -20,6 +20,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.familyfinder.app.BuildConfig
 import com.familyfinder.app.FamilyFinderApplication
 import com.familyfinder.app.R
 import com.familyfinder.app.auth.AuthActivity
@@ -58,6 +59,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var textRecentActivity: TextView
     private lateinit var textHistory: TextView
     private lateinit var textSafeZoneStatus: TextView
+    private lateinit var textAppVersion: TextView
 
     private var outgoingLinks = mutableMapOf<String, FamilyLink>()
     private var incomingLinks = mutableMapOf<String, FamilyLink>()
@@ -123,6 +125,8 @@ class MainActivity : AppCompatActivity() {
         textRecentActivity = findViewById(R.id.textRecentActivity)
         textHistory = findViewById(R.id.textHistory)
         textSafeZoneStatus = findViewById(R.id.textSafeZoneStatus)
+        textAppVersion = findViewById(R.id.textAppVersion)
+        textAppVersion.text = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
     }
 
     private fun setupLists() {
@@ -133,7 +137,7 @@ class MainActivity : AppCompatActivity() {
         familyAdapter = FamilyMemberAdapter(
             onMaps = ::openMaps,
             onRing = ::sendRing,
-            onCall = ::callMember,
+            onDetails = ::showMemberDetails,
             onRemove = ::confirmRemove
         )
         invitationAdapter = InvitationAdapter(
@@ -156,10 +160,10 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.buttonNavHome).setOnClickListener { setSection("home") }
         findViewById<Button>(R.id.buttonNavMap).setOnClickListener { setSection("home") }
         findViewById<Button>(R.id.buttonNavFamily).setOnClickListener { setSection("family") }
-        findViewById<Button>(R.id.buttonNavHistory).setOnClickListener { setSection("history") }
         findViewById<Button>(R.id.buttonNavSafety).setOnClickListener { setSection("safety") }
-        findViewById<Button>(R.id.buttonSos).setOnClickListener { sendSosAlert() }
-        findViewById<Button>(R.id.buttonSendAlert).setOnClickListener { sendSosAlert() }
+        findViewById<Button>(R.id.buttonNavSettings).setOnClickListener { setSection("settings") }
+        findViewById<Button>(R.id.buttonSos).setOnClickListener { confirmSos() }
+        findViewById<Button>(R.id.buttonSendAlert).setOnClickListener { confirmSos() }
         findViewById<Button>(R.id.buttonShareLocation).setOnClickListener {
             if (switchSharing.isChecked) {
                 Toast.makeText(this, "Location sharing is already active", Toast.LENGTH_SHORT).show()
@@ -173,6 +177,14 @@ class MainActivity : AppCompatActivity() {
             updateHistory()
         }
         findViewById<Button>(R.id.buttonSetSafeZone).setOnClickListener { setSafeZone() }
+        findViewById<Button>(R.id.buttonSettingsLocation).setOnClickListener { setSection("home") }
+        findViewById<Button>(R.id.buttonSettingsHistory).setOnClickListener { setSection("history") }
+        findViewById<Button>(R.id.buttonSettingsFamily).setOnClickListener { setSection("family") }
+        findViewById<Button>(R.id.buttonSettingsLogout).setOnClickListener {
+            auth.signOut()
+            stopLocationSharing()
+            openAuth()
+        }
         setSection("home")
     }
 
@@ -181,10 +193,12 @@ class MainActivity : AppCompatActivity() {
         val family = section == "family"
         val safety = section == "safety"
         val history = section == "history"
+        val settings = section == "settings"
         findViewById<View>(R.id.sectionHome).visibility = if (home) View.VISIBLE else View.GONE
         findViewById<View>(R.id.sectionFamily).visibility = if (family) View.VISIBLE else View.GONE
         findViewById<View>(R.id.sectionSafety).visibility = if (safety) View.VISIBLE else View.GONE
         findViewById<View>(R.id.sectionHistory).visibility = if (history) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.sectionSettings).visibility = if (settings) View.VISIBLE else View.GONE
         styleTab(findViewById(R.id.buttonTabHome), home)
         styleTab(findViewById(R.id.buttonTabFamily), family)
         styleTab(findViewById(R.id.buttonTabSafety), safety)
@@ -192,7 +206,7 @@ class MainActivity : AppCompatActivity() {
         styleTab(findViewById(R.id.buttonNavHome), home)
         styleTab(findViewById(R.id.buttonNavMap), home)
         styleTab(findViewById(R.id.buttonNavFamily), family)
-        styleTab(findViewById(R.id.buttonNavHistory), history)
+        styleTab(findViewById(R.id.buttonNavSettings), settings)
         styleTab(findViewById(R.id.buttonNavSafety), safety)
     }
 
@@ -206,6 +220,15 @@ class MainActivity : AppCompatActivity() {
         button.backgroundTintList = ColorStateList.valueOf(
             ContextCompat.getColor(this, if (selected) R.color.gold else R.color.navy_card)
         )
+    }
+
+    private fun confirmSos() {
+        AlertDialog.Builder(this)
+            .setTitle("Send emergency SOS?")
+            .setMessage("This will send an alert with your location to all accepted family members.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Send SOS") { _, _ -> sendSosAlert() }
+            .show()
     }
 
     private fun sendSosAlert() {
@@ -629,6 +652,29 @@ class MainActivity : AppCompatActivity() {
                     textSafeZoneStatus.text = "$status\n$latitude, $longitude (${radius.toInt()} m)"
                 }
         }
+    }
+
+    private fun showMemberDetails(member: FamilyMember) {
+        val location = member.location
+        val details = buildString {
+            append("Email: ${member.email}")
+            if (!member.phoneNumber.isNullOrBlank()) append("\nPhone: ${member.phoneNumber}")
+            if (location != null) {
+                append("\nLast known location: ${location.latitude}, ${location.longitude}")
+                append("\nAccuracy: ${location.accuracy} m")
+                location.updatedAt?.let { append("\nUpdated: ${DateFormat.getDateTimeInstance().format(it)}") }
+                location.batteryLevel?.let { append("\nBattery: $it%") }
+            } else {
+                append("\nLocation unavailable")
+            }
+        }
+        AlertDialog.Builder(this)
+            .setTitle(member.name)
+            .setMessage(details)
+            .setNegativeButton("Call") { _, _ -> callMember(member) }
+            .setPositiveButton("Remove") { _, _ -> confirmRemove(member) }
+            .setNeutralButton("Close", null)
+            .show()
     }
 
     private fun callFamily() {

@@ -10,6 +10,7 @@ import android.widget.Button
 import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.familyfinder.app.FamilyFinderApplication
@@ -36,6 +37,7 @@ class AuthActivity : AppCompatActivity() {
     private lateinit var buttonSignIn: MaterialButton
     private lateinit var buttonCreateAccount: MaterialButton
     private lateinit var buttonAuthSubmit: Button
+    private lateinit var buttonForgotPassword: Button
     private lateinit var buttonChoosePhoto: Button
     private lateinit var photoPreview: ImageView
     private lateinit var progress: ProgressBar
@@ -78,6 +80,7 @@ class AuthActivity : AppCompatActivity() {
         setContentView(R.layout.activity_auth)
         bindViews()
         buttonChoosePhoto.setOnClickListener { photoPicker.launch("image/*") }
+        buttonForgotPassword.setOnClickListener { resetPassword() }
 
         buttonSignIn.isChecked = true
         authModeToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
@@ -114,6 +117,7 @@ class AuthActivity : AppCompatActivity() {
         buttonSignIn = findViewById(R.id.buttonSignIn)
         buttonCreateAccount = findViewById(R.id.buttonCreateAccount)
         buttonAuthSubmit = findViewById(R.id.buttonAuthSubmit)
+        buttonForgotPassword = findViewById(R.id.buttonForgotPassword)
         buttonChoosePhoto = findViewById(R.id.buttonChoosePhoto)
         photoPreview = findViewById(R.id.photoPreview)
         progress = findViewById(R.id.progressAuth)
@@ -124,6 +128,7 @@ class AuthActivity : AppCompatActivity() {
         nameInputLayout.visibility = if (signUpMode) View.VISIBLE else View.GONE
         phoneInputLayout.visibility = if (signUpMode) View.VISIBLE else View.GONE
         buttonChoosePhoto.visibility = if (signUpMode) View.VISIBLE else View.GONE
+        buttonForgotPassword.visibility = if (signUpMode) View.GONE else View.VISIBLE
         photoPreview.visibility = if (signUpMode && photoData != null) View.VISIBLE else View.GONE
         buttonAuthSubmit.text = if (signUpMode) {
             getString(R.string.create_account)
@@ -131,6 +136,19 @@ class AuthActivity : AppCompatActivity() {
             getString(R.string.sign_in)
         }
         textError.visibility = View.GONE
+    }
+
+    private fun resetPassword() {
+        val email = editEmail.text?.toString()?.trim() ?: ""
+        if (!email.contains("@")) {
+            showError("Enter your email address first")
+            return
+        }
+        auth.sendPasswordResetEmail(email)
+            .addOnSuccessListener {
+                Toast.makeText(this, "Password reset email sent", Toast.LENGTH_LONG).show()
+            }
+            .addOnFailureListener { showError(it.localizedMessage ?: "Could not send reset email") }
     }
 
     private fun signIn() {

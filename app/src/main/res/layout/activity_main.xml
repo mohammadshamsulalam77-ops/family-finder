@@ -463,6 +463,88 @@
                     android:textColor="@color/gold" />
             </LinearLayout>
 
+            <LinearLayout
+                android:id="@+id/sectionSettings"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Settings"
+                    android:textColor="@color/white"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/textAppVersion"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="@color/text_secondary" />
+
+                <Button
+                    android:id="@+id/buttonSettingsLocation"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:background="@drawable/button_navy_3d"
+                    android:text="Location &amp; Permissions"
+                    android:textAllCaps="false"
+                    android:textColor="@color/white" />
+
+                <Button
+                    android:id="@+id/buttonSettingsHistory"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/button_navy_3d"
+                    android:text="Location History"
+                    android:textAllCaps="false"
+                    android:textColor="@color/white" />
+
+                <Button
+                    android:id="@+id/buttonSettingsFamily"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/button_navy_3d"
+                    android:text="Manage Family Members"
+                    android:textAllCaps="false"
+                    android:textColor="@color/white" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:background="@drawable/card_navy"
+                    android:padding="16dp"
+                    android:text="Privacy &amp; Security: Location sharing requires your consent and an accepted family connection."
+                    android:textColor="@color/text_secondary" />
+
+                <Button
+                    android:id="@+id/buttonSettingsLogout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:background="@drawable/button_navy_3d"
+                    android:text="@string/logout"
+                    android:textAllCaps="false"
+                    android:textColor="@color/danger_red" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:gravity="center"
+                    android:text="@string/nexora_technologies"
+                    android:textColor="@color/gold"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
             <ProgressBar
                 android:id="@+id/progressMain"
                 android:layout_width="wrap_content"
@@ -514,17 +596,6 @@
             android:textColor="@color/white" />
 
         <Button
-            android:id="@+id/buttonNavHistory"
-            style="@style/NavButton"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:background="@drawable/button_navy_3d"
-            android:text="History"
-            android:textAllCaps="false"
-            android:textColor="@color/white" />
-
-        <Button
             android:id="@+id/buttonNavSafety"
             style="@style/NavButton"
             android:layout_width="0dp"
@@ -532,6 +603,17 @@
             android:layout_weight="1"
             android:background="@drawable/button_navy_3d"
             android:text="Safety"
+            android:textAllCaps="false"
+            android:textColor="@color/white" />
+
+        <Button
+            android:id="@+id/buttonNavSettings"
+            style="@style/NavButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@drawable/button_navy_3d"
+            android:text="Settings"
             android:textAllCaps="false"
             android:textColor="@color/white" />
     </LinearLayout>
